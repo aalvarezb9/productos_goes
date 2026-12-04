@@ -122,6 +122,7 @@ Análisis con un parser que respeta comillas (120 filas de datos). La carga debe
 | 86, 91 | Categoría o subcategoría vacías | `load_rejects` (son obligatorias) |
 | 81 | `LAC-LEC` bajo `BEB` | `load_rejects` (subcategoría inconsistente con su categoría) |
 | 106 | Fecha `15/03/2026 10:00` | Se normaliza a ISO UTC suponiendo UTC, y se anota |
+| 62 | Categoría `lac` y subcategoría `lac-yog` en minúsculas | Se pasan a mayúsculas (`LAC`, `LAC-YOG`), códigos que ya existen. Hallazgo posterior al análisis inicial |
 | 59 y 96 | `Id` de origen repetido, productos distintos | Sin efecto: el `Id` de origen no es clave |
 
 Invariante del resumen: `productos cargados + filas rechazadas = 120`. El resumen que devuelve la carga lista cada fila normalizada y cada fila rechazada con su línea y su motivo, para que quien ejecuta el proceso vea exactamente qué pasó. Estas decisiones quedan en "Supuestos y decisiones" del README.
