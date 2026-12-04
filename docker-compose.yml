@@ -1,6 +1,19 @@
 name: prueba-upc
 
+# Todos los servicios, en el orden en que arrancan:
+#
+#   db  →  api  →  load (carga inicial)  →  web
+#
+# Cada uno espera a que el anterior esté listo antes de arrancar (`depends_on`):
+#   - db, api y web tienen un healthcheck y los siguientes esperan a `service_healthy`.
+#   - load es una tarea que termina, no un servidor: no puede estar "healthy", así
+#     que web espera a que termine bien (`service_completed_successfully`), que es
+#     su equivalente. Si la carga falla, web no arranca.
+#
+# Un solo comando lo levanta todo:  docker compose up -d --build
+
 services:
+  # 1 · Base de datos
   db:
     image: postgres:16-alpine
     container_name: prueba-upc-db
@@ -12,7 +25,7 @@ services:
       TZ: UTC
       PGTZ: UTC
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./data:/data:ro
@@ -22,19 +35,67 @@ services:
       timeout: 3s
       retries: 10
 
-  # Opcional: cliente web para inspeccionar la base de datos.
-  # Se levanta con: docker compose --profile tools up -d
-  adminer:
-    image: adminer:4.8.1
-    container_name: prueba-upc-adminer
-    profiles: ["tools"]
-    ports:
-      - "8080:8080"
+  # 2 · API (NestJS). Al arrancar ejecuta las migraciones y después levanta el servidor.
+  api:
+    build:
+      context: ./api
+    image: prueba-upc-api
+    container_name: prueba-upc-api
+    restart: unless-stopped
     environment:
-      ADMINER_DEFAULT_SERVER: db
+      # Dentro de la red de Docker la base de datos es el host "db", no "localhost".
+      DATABASE_URL: postgresql://${POSTGRES_USER:-prueba}:${POSTGRES_PASSWORD:-prueba123}@db:5432/${POSTGRES_DB:-productos_upc}
+      JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en el archivo .env}
+      API_PORT: "3000"
+    ports:
+      - "3000:3000"
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  # 3 · Carga inicial: lee el CSV y puebla la base de datos, y termina. Usa la
+  # misma imagen que la API. Es idempotente: correrla otra vez no duplica nada.
+  load:
+    build:
+      context: ./api
+    image: prueba-upc-api
+    container_name: prueba-upc-load
+    restart: "no"
+    command: ["node", "dist/cli/load.js"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-prueba}:${POSTGRES_PASSWORD:-prueba123}@db:5432/${POSTGRES_DB:-productos_upc}
+      JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en el archivo .env}
+      CSV_PATH: /data/productos.csv
+    volumes:
+      - ./data:/data:ro
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # 4 · Interfaz (Next.js). Espera a que la carga haya terminado bien.
+  web:
+    build:
+      context: ./web
+    image: prueba-upc-web
+    container_name: prueba-upc-web
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    depends_on:
+      load:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3001/login"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
 
 volumes:
   pgdata:

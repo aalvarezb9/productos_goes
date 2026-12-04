@@ -30,7 +30,7 @@ Prueba técnica "Catálogo de Productos UPC". Fuente de verdad: `PruebaTecnica_P
   - `data/productos.csv` datos de entrada (UTF-8, comas, encabezado).
   - `ia/` documentación obligatoria del uso de IA (`README.md`, `prompts/`, `planes/`).
   - `docker-compose.yml`, `.env` (se incluye en el repo a propósito), `README.md`.
-- Puertos: PostgreSQL 5432, API 3000, Front 3001, Adminer 8080 (opcional, profile `tools`).
+- Puertos: PostgreSQL 5432, API 3000, Front 3001.
 - Capas en la API: controller → service → repository; DTOs con `class-validator` y `ValidationPipe` global.
 
 ## Modelo de datos
@@ -106,10 +106,11 @@ El borrado es un GET porque se usa desde un enlace de la tabla.
 
 ## Docker
 
-- `docker-compose.yml` parte del entregado (`db` postgres:16-alpine, `adminer` en profile `tools`) y añade `api` y `web`. Cada servicio con `healthcheck`; `depends_on` con `condition: service_healthy` (db → api → web). `restart: unless-stopped`.
+- `docker-compose.yml` parte del entregado (`db` postgres:16-alpine) y añade `api`, `load` y `web`; no hay Adminer. Todos los servicios viven en el compose y arrancan en este orden: `db` → `api` → `load` (la carga inicial) → `web`. Cada uno declara con `depends_on` que su antecesor esté listo: `api` espera a `db` y `load` espera a `api` con `condition: service_healthy`; `web` espera a que `load` termine bien con `condition: service_completed_successfully`, porque `load` es una tarea que termina y no un servidor, así que no puede estar "healthy". Db, api y web llevan `healthcheck`; los servicios que quedan en marcha, `restart: unless-stopped`, y `load`, `restart: "no"`.
+- Los Dockerfile (`api/Dockerfile` y `web/Dockerfile`) son multi-stage: primero la etapa `build` (instala con pnpm y compila) y después la etapa `server`, que solo lleva lo que se ejecuta (`dist` y las dependencias de producción en la API; el servidor `standalone` en el Front) y corre con el usuario `node`, sin root. Node 22 en las dos.
 - Dentro de la red de Docker la API usa el host `db` en `DATABASE_URL`; el `.env` local usa `localhost`.
 - La configuración del Front (`apiUrl` y `jwtSecret`) está escrita en `web/src/config/environment.ts`, no en un `.env`: el Dockerfile de `web/` no necesita build args. `apiUrl` apunta a `http://localhost:3000` (lo llama el navegador).
-- El CSV se monta de solo lectura en `/data`. `migration:run` se ejecuta antes de arrancar la API (nunca `synchronize`); la carga es un paso explícito y documentado (`docker compose exec api ...`).
+- El CSV se monta de solo lectura en `/data` solo en `load`. `migration:run` se ejecuta siempre antes de arrancar la API (el `CMD` del Dockerfile de la API lo hace con el CLI de TypeORM sobre `dist`, sin `ts-node`; nunca `synchronize`). La carga inicial ya no es un paso manual: la hace el servicio `load` con la misma imagen de la API (`node dist/cli/load.js`) y, por ser idempotente, correrla otra vez no duplica nada.
 - Cada app lleva `.dockerignore` (`node_modules`, `dist`, `.next`, `.env`).
 
 ## Arquitectura del backend

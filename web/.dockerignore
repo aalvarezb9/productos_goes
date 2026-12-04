@@ -1,0 +1,13 @@
+node_modules
+.next
+coverage
+.swc
+*.tsbuildinfo
+.env
+.env.*
+.git
+.gitignore
+Dockerfile
+.dockerignore
+AGENTS.md
+*.log
