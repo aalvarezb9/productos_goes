@@ -34,3 +34,5 @@ La IA se usó como asistente de análisis, diseño e implementación, siempre ba
 | 11 | Instalar `typeorm` con la última versión (1.1.4) | Modificado por la IA: se fija `typeorm@^0.3.31` | `@nestjs/typeorm` 11 admite ambas, pero la línea 0.3 es la estable y más documentada |
 | 12 | Probar con la base en el puerto 5433, sin tocar el servicio de Windows | Modificado: el autor liberó el 5432 | El `.env` y el compose del repo usan 5432, y así se prueba exactamente lo que verá el evaluador |
 | 13 | Clases abstractas de TypeORM para los tipos base | Modificado por la IA: mixins (`WithId`, `WithCode`, `WithAudit`) | TypeScript solo permite herencia simple y una entidad necesita varios patrones a la vez (`Product` necesita `id` y auditoría) |
+| 14 | Garantizar solo en la carga que los códigos estén en mayúsculas | Modificado por la IA: además, `CHECK (code = upper(code))` en la base | Ninguna ruta puede guardar `lac` y `LAC` como códigos distintos |
+| 15 | Probar el esquema solo con pruebas unitarias | Modificado por la IA: `pnpm test:db` contra PostgreSQL real, en una base temporal | Las restricciones (únicos, FK, CHECK) solo se prueban de verdad en la base |

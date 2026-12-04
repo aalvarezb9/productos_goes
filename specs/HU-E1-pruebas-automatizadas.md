@@ -30,6 +30,8 @@ Como dueño del producto, quiero pruebas unitarias de las reglas de negocio de p
 
 **HU-E1.4** Dado el proyecto, cuando ejecuto `pnpm lint`, entonces no hay `any` explícito ni funciones sin tipo de retorno.
 
+**HU-E1.5** Dado el servicio de PostgreSQL del proyecto en marcha, cuando ejecuto `pnpm test:db`, entonces las pruebas de esquema (`*.db-spec.ts`) corren contra PostgreSQL real, en una base temporal que se crea y se elimina sola sin tocar `productos_upc`. `pnpm test` no necesita base de datos.
+
 ## Definición de terminado
 
 - Comandos documentados en el README: `pnpm test`, `pnpm typecheck` y `pnpm lint`.
