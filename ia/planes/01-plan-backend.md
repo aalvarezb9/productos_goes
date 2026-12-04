@@ -8,7 +8,7 @@ Historias cubiertas: HU-01 (modelo y carga), HU-02 (API de productos), HU-03 (au
 
 ## Dependencias
 
-- Runtime: `@nestjs/typeorm`, `typeorm`, `pg`, `@nestjs/config`, `@nestjs/passport`, `passport`, `passport-jwt`, `jsonwebtoken`, `class-validator`, `class-transformer`, `@nestjs/swagger`, `@nestjs/terminus`.
+- Runtime: `@nestjs/typeorm`, `typeorm`, `pg`, `@nestjs/config`, `jsonwebtoken`, `class-validator`, `class-transformer`, `@nestjs/swagger`, `@nestjs/terminus`.
 - Desarrollo: `jest`, `ts-jest`, `@nestjs/testing`, `supertest`, tipos correspondientes.
 - ORM decidido: TypeORM.
 
@@ -161,7 +161,7 @@ Cada tarea indica primero los tests (SDD) y luego la implementación. Toda tarea
 | Tarea | Tests / verificación | Commit propuesto |
 |---|---|---|
 | `GET /auth/login` con `X-Jwt-Secret`, `@Public()` y `@SkipEnvelope()`; la lógica de verificación y firma vive en `AuthService` (HS256, sin `expiresIn`, rol en el token) | Credenciales válidas devuelven `{ accessToken }` sin envoltura; usuario inexistente y contraseña incorrecta dan 401 con mensajes distintos; el token no tiene `exp` | `feat(auth): agregar login con JWT HS256` |
-| Estrategia `passport-jwt` (`secretOrKeyProvider` desde `X-Jwt-Secret`; `jwtFromRequest` desde `Authorization: Bearer` o `body.token`); `validate()` devuelve `{ userId, role }` en `request.user`; `JwtAuthGuard` global y decorador `@Public()` para login, `/load` y `/health` | Sin token, token inválido o secreto distinto dan 401; token en el body es válido; las rutas `@Public()` no piden token | `feat(auth): validar token con passport-jwt` |
+| `JwtAuthGuard` propio y global, sin Passport: lee el secreto de `X-Jwt-Secret`, el token de `Authorization: Bearer` o de `body.token`, lo verifica con `jsonwebtoken` (HS256) y deja `{ sub, role }` en `request.user`; decorador `@Public()` para login, `/load` y `/health` | Sin token, token inválido o secreto distinto dan 401; token en el body es válido; las rutas `@Public()` no piden token | `feat(auth): validar token con un guard propio` |
 | **Roles**: enum `Role`, decorador `@Roles(...roles)` (metadato con `SetMetadata`) y `RolesGuard` (lee el metadato con `Reflector`, compara con `request.user.role` y lanza `ForbiddenException`); el guard se registra global tras `JwtAuthGuard`; sin `@Roles()` basta con estar autenticado; comparación con `Set`/`Map` en O(1) | Tests del guard: sin metadato deja pasar; rol permitido pasa; manager en una ruta `@Roles(Role.ADMIN)` recibe 403; sin `request.user` rechaza | `feat(auth): agregar guard y decorador de roles` |
 
 ### B5 · Catálogo y productos (HU-02, HU-04)

@@ -26,6 +26,8 @@ Como dueño del catálogo, quiero que solo usuarios autenticados puedan acceder 
 
 **HU-03.2b** Dada una petición sin el header `X-Jwt-Secret`, cuando intento iniciar sesión o acceder a un recurso, entonces recibo 400 con un mensaje que indica que falta el header.
 
+**HU-03.2c** Dado un fallo al firmar el token, cuando intento iniciar sesión, entonces recibo 500 con la envoltura de error, un mensaje que empieza por "Error en el login" que indica el motivo, y el detalle técnico. No es un 401: no es un problema de credenciales. El error original se conserva como causa.
+
 **HU-03.3** Dada una petición a productos o categorías sin token, con un token malformado o firmado con otro secreto, cuando la envío, entonces recibo 401.
 
 **HU-03.4** Dado un token válido, cuando lo envío en `Authorization: Bearer` (lecturas) o en el campo `token` del body (crear y editar), entonces la petición se autentica, y la API verifica el token con el secreto recibido en `X-Jwt-Secret`.
@@ -40,7 +42,7 @@ Como dueño del catálogo, quiero que solo usuarios autenticados puedan acceder 
 
 - Endpoint de login funcionando con la URL indicada.
 - El token no expira.
-- Autenticación con `passport-jwt`: el secreto se obtiene en cada petición del header `X-Jwt-Secret` (`secretOrKeyProvider`) y el token del `Authorization` o del body (`jwtFromRequest`).
+- Autenticación con un `JwtAuthGuard` propio, sin Passport: el secreto se obtiene en cada petición del header `X-Jwt-Secret`, el token del `Authorization` o del body, y se verifica con `jsonwebtoken` (HS256).
 - El rol se aplica con `@Roles()` y `RolesGuard`; las rutas sin `@Roles()` solo exigen estar autenticado.
 
 ## Desviaciones

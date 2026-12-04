@@ -62,7 +62,7 @@ Prueba técnica "Catálogo de Productos UPC". Fuente de verdad: `PruebaTecnica_P
 
 - `GET /auth/login?username=@username&password=@password` devuelve `{ accessToken }`: JWT HS256 que incluye el rol y NO expira (sin `expiresIn`; no copiar `JWT_EXPIRES_IN` del `.env.example`).
 - El Front envía el `JWT_SECRET` en el header `X-Jwt-Secret` en TODAS las peticiones, incluido el login. La API firma y valida con el secreto recibido en el request. El secreto vive en el Front (`NEXT_PUBLIC_JWT_SECRET`).
-- Usar `@nestjs/passport` con `passport-jwt`: `secretOrKeyProvider` lee `X-Jwt-Secret` del request y `jwtFromRequest` propio toma el token de `Authorization: Bearer` (GET) o de `body.token` (POST, PUT/PATCH y borrado).
+- Sin Passport: un `JwtAuthGuard` propio (global) lee el secreto del header `X-Jwt-Secret` de cada request, toma el token de `Authorization: Bearer` (GET) o de `body.token` (POST, PUT/PATCH), lo verifica con `jsonwebtoken` (HS256) y deja `{ sub, role }` en `request.user`. El login firma con `jsonwebtoken` y el secreto recibido, no con `@nestjs/jwt`, que está pensado para un secreto fijo del módulo.
 - `RolesGuard` con decorador `@Roles()`. admin: consultar, crear, editar, eliminar. manager: solo GET.
 - Respuestas: 401 sin token o token inválido; 401 en login distinguiendo "usuario no existe" de "contraseña incorrecta"; 403 si un manager intenta crear, editar o eliminar; 404 id inexistente; 400 validación; 409 `UpcCode` duplicado.
 - Los permisos se aplican en la API, no solo en el Front. CORS abierto a cualquier origen.
