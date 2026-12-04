@@ -1,6 +1,7 @@
 import 'bootstrap/dist/css/bootstrap.min.css';
 import type { Metadata } from 'next';
 import type { JSX, ReactNode } from 'react';
+import { GlobalSpinner } from '@/components/GlobalSpinner';
 
 export const metadata: Metadata = {
   title: 'Catálogo de Productos UPC',
@@ -14,7 +15,10 @@ export default function RootLayout({
 }): JSX.Element {
   return (
     <html lang="es">
-      <body>{children}</body>
+      <body>
+        {children}
+        <GlobalSpinner />
+      </body>
     </html>
   );
 }

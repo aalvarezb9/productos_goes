@@ -1,3 +1,5 @@
+import { getPendingCount, track } from '@/api/request-tracker';
+
 describe('entorno de pruebas (jest.setup.ts)', () => {
   describe('fetch', () => {
     it('una prueba que no lo simula falla con un mensaje claro, sin salir a la red', async () => {
@@ -30,6 +32,18 @@ describe('entorno de pruebas (jest.setup.ts)', () => {
 
     it('la prueba siguiente lo encuentra vacío', () => {
       expect(localStorage.getItem('upc.session')).toBeNull();
+    });
+  });
+
+  describe('contador de peticiones', () => {
+    it('una prueba puede dejar una petición sin terminar', () => {
+      void track(() => new Promise<void>(() => undefined));
+
+      expect(getPendingCount()).toBe(1);
+    });
+
+    it('la prueba siguiente empieza sin peticiones en curso', () => {
+      expect(getPendingCount()).toBe(0);
     });
   });
 
