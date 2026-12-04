@@ -5,6 +5,7 @@ import { CatalogModule } from './catalog/catalog.module';
 import { validateEnv } from './config/env';
 import { DatabaseModule } from './database/database.module';
 import { LoadModule } from './load/load.module';
+import { ProductsModule } from './products/products.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { LoadModule } from './load/load.module';
     DatabaseModule,
     AuthModule,
     CatalogModule,
+    ProductsModule,
     LoadModule,
   ],
 })

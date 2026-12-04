@@ -1,3 +1,4 @@
+import { formatUtcDate } from '../../common/utils/format-utc-date';
 import {
   ClassifiedRow,
   Normalization,
@@ -52,10 +53,6 @@ function utcDate(parts: number[]): Date | null {
     date.getUTCMinutes() === minute &&
     date.getUTCSeconds() === second;
   return matches ? date : null;
-}
-
-function isoWithoutMillis(date: Date): string {
-  return `${date.toISOString().slice(0, 19)}Z`;
 }
 
 interface ParsedDate {
@@ -150,14 +147,14 @@ function parseRecord(record: CsvRecord): Parsed {
     changes.push({
       field: 'DateAdded',
       from: rawDateAdded,
-      to: isoWithoutMillis(dateAdded.date),
+      to: formatUtcDate(dateAdded.date),
     });
   }
   if (updatedDate.normalized) {
     changes.push({
       field: 'UpdatedDate',
       from: rawUpdatedDate,
-      to: isoWithoutMillis(updatedDate.date),
+      to: formatUtcDate(updatedDate.date),
     });
   }
 
