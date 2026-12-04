@@ -524,4 +524,90 @@ describe('productos (PostgreSQL real)', () => {
       expect(await current(created.id)).toEqual(created);
     });
   });
+  describe('GET /products/:id/delete', () => {
+    const remove = (id: number, token: string): request.Test =>
+      get(`/products/${id}/delete`, token);
+
+    async function newProduct(upcCode: string): Promise<ProductDto> {
+      const res = await post({
+        upcCode,
+        categoryCode: 'BEB',
+        subCategoryCode: 'BEB-ENE',
+        token: adminToken,
+      }).expect(201);
+      return dataOf(res);
+    }
+
+    it('borra físicamente el producto: la fila desaparece de la base', async () => {
+      const created = await newProduct('930000000001');
+      const before = await countProducts();
+
+      const res = await remove(created.id, adminToken).expect(200);
+
+      expect(res.body).toEqual({ status: 200, data: null });
+      expect(await countProducts()).toBe(before - 1);
+      expect(
+        await db.dataSource.getRepository(Product).countBy({ id: created.id }),
+      ).toBe(0);
+      await get(`/products/${created.id}`, adminToken).expect(404);
+    });
+
+    it('libera el UPC: se puede volver a crear un producto con ese código', async () => {
+      const created = await newProduct('930000000002');
+      await remove(created.id, adminToken).expect(200);
+
+      await newProduct('930000000002');
+    });
+
+    it('solo borra el producto indicado y no toca los demás', async () => {
+      const keep = await newProduct('930000000003');
+      const drop = await newProduct('930000000004');
+
+      await remove(drop.id, adminToken).expect(200);
+
+      expect(
+        dataOf(await get(`/products/${keep.id}`, adminToken).expect(200)),
+      ).toEqual(keep);
+    });
+
+    it('el manager recibe 403 y el producto sigue en la base', async () => {
+      const created = await newProduct('930000000005');
+
+      await remove(created.id, managerToken).expect(403);
+
+      expect(
+        dataOf(await get(`/products/${created.id}`, adminToken).expect(200)),
+      ).toEqual(created);
+    });
+
+    it('un id que no existe responde 404', async () => {
+      const res = await remove(999999, adminToken).expect(404);
+      expect(res.body as ApiErrorResponse).toEqual({
+        status: 404,
+        data: null,
+        message: 'El producto 999999 no existe',
+      });
+    });
+
+    it('eliminar dos veces: la segunda recibe 404', async () => {
+      const created = await newProduct('930000000006');
+      await remove(created.id, adminToken).expect(200);
+      await remove(created.id, adminToken).expect(404);
+    });
+
+    it('un id fuera del rango de la base responde 400, no 500', async () => {
+      await get('/products/99999999999/delete', adminToken).expect(400);
+    });
+
+    it('se resuelve con una sola operación en la base', async () => {
+      const created = await newProduct('930000000007');
+      const spy = jest.spyOn(PostgresQueryRunner.prototype, 'query');
+      try {
+        await remove(created.id, adminToken).expect(200);
+        expect(spy).toHaveBeenCalledTimes(1);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
 });

@@ -56,6 +56,7 @@ describe('ProductsService', () => {
   const findSubcategoryId = jest.fn<Promise<number | null>, [string, string]>();
   const insert = jest.fn<Promise<number>, [ProductValues]>();
   const update = jest.fn<Promise<void>, [number, ProductValues]>();
+  const deleteById = jest.fn<Promise<boolean>, [number]>();
   const findUsernameById = jest.fn<Promise<string | null>, [number]>();
 
   const service = new ProductsService(
@@ -65,6 +66,7 @@ describe('ProductsService', () => {
       findSubcategoryId,
       insert,
       update,
+      deleteById,
     } as unknown as ProductsRepository,
     { findUsernameById } as unknown as UsersRepository,
   );
@@ -77,11 +79,13 @@ describe('ProductsService', () => {
       findSubcategoryId,
       insert,
       update,
+      deleteById,
       findUsernameById,
     ].forEach((mock) => mock.mockReset());
     findSubcategoryId.mockResolvedValue(10);
     insert.mockResolvedValue(7);
     update.mockResolvedValue(undefined);
+    deleteById.mockResolvedValue(true);
     findUsernameById.mockResolvedValue('admin@prueba.local');
     findById.mockResolvedValue(product({ id: 7 }));
   });
@@ -345,6 +349,26 @@ describe('ProductsService', () => {
     it('devuelve el producto actualizado', async () => {
       const result = await service.update(7, body(), admin);
       expect(result).toMatchObject({ id: 7, categoryCode: 'BEB' });
+    });
+  });
+  describe('remove', () => {
+    it('borra el producto por su id y no devuelve nada', async () => {
+      await expect(service.remove(7)).resolves.toBeUndefined();
+      expect(deleteById).toHaveBeenCalledWith(7);
+    });
+
+    it('si el producto no existe responde 404 con un mensaje claro', async () => {
+      deleteById.mockResolvedValue(false);
+
+      const attempt = service.remove(99);
+
+      await expect(attempt).rejects.toThrow(NotFoundException);
+      await expect(attempt).rejects.toThrow('El producto 99 no existe');
+    });
+
+    it('borra con una sola operación: no consulta antes si existe', async () => {
+      await service.remove(7);
+      expect(findById).not.toHaveBeenCalled();
     });
   });
 });

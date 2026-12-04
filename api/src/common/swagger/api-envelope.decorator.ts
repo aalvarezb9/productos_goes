@@ -55,3 +55,27 @@ export function ApiErrorEnvelope(
     }),
   );
 }
+
+/** Documenta una respuesta exitosa sin cuerpo: `{ status, data: null }`. */
+export function ApiEmptyEnvelope(
+  description: string,
+  status: number = HttpStatus.OK,
+): ReturnType<typeof applyDecorators> {
+  return applyDecorators(
+    ApiExtraModels(ApiResponseDto),
+    SwaggerApiResponse({
+      status,
+      description,
+      schema: {
+        allOf: [
+          { $ref: getSchemaPath(ApiResponseDto) },
+          {
+            properties: {
+              data: { type: 'object', nullable: true, example: null },
+            },
+          },
+        ],
+      },
+    }),
+  );
+}

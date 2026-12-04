@@ -15,6 +15,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../auth/enums/role.enum';
 import type { JwtPayload } from '../common/interfaces/jwt-payload.interface';
 import {
+  ApiEmptyEnvelope,
   ApiEnvelope,
   ApiErrorEnvelope,
 } from '../common/swagger/api-envelope.decorator';
@@ -112,5 +113,22 @@ export class ProductsController {
     @CurrentUser() user: JwtPayload,
   ): Promise<ProductDto> {
     return this.products.update(params.id, dto, user);
+  }
+
+  @Get(':id/delete')
+  @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary: 'Elimina un producto',
+    description:
+      'Borrado físico, solo para el rol admin. Es un GET porque el enunciado lo define así (se usa desde un enlace de la tabla); ' +
+      'al no tener body, el token va en Authorization.',
+  })
+  @ApiEmptyEnvelope('El producto se eliminó; su upcCode queda libre')
+  @ApiErrorEnvelope(HttpStatus.BAD_REQUEST, 'El id no es un entero válido')
+  @ApiErrorEnvelope(HttpStatus.UNAUTHORIZED, 'Falta el token o es inválido')
+  @ApiErrorEnvelope(HttpStatus.FORBIDDEN, 'Solo el rol admin puede eliminar')
+  @ApiErrorEnvelope(HttpStatus.NOT_FOUND, 'El producto no existe')
+  remove(@Param() params: ProductParamsDto): Promise<void> {
+    return this.products.remove(params.id);
   }
 }

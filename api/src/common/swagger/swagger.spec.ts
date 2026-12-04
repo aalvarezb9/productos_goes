@@ -5,7 +5,11 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { configureApp } from '../../app.setup';
 import { setupSwagger } from '../../swagger.setup';
-import { ApiEnvelope, ApiErrorEnvelope } from './api-envelope.decorator';
+import {
+  ApiEmptyEnvelope,
+  ApiEnvelope,
+  ApiErrorEnvelope,
+} from './api-envelope.decorator';
 
 class ItemDto {
   @ApiProperty()
@@ -28,6 +32,12 @@ class ItemsController {
   @ApiErrorEnvelope(404, 'El item no existe')
   findOne(): ItemDto {
     return { id: 1, name: 'a' };
+  }
+
+  @Get(':id/delete')
+  @ApiEmptyEnvelope('El item se eliminó')
+  remove(): void {
+    return;
   }
 
   @Post()
@@ -156,5 +166,12 @@ describe('Swagger', () => {
         'ItemDto',
       ]),
     );
+  });
+  it('una respuesta sin cuerpo se documenta con data nula', () => {
+    const response = responseOf(document, '/items/{id}/delete', 'get', '200');
+    expect(response.description).toBe('El item se eliminó');
+    expect(schemaOf(response).allOf?.[1]).toEqual({
+      properties: { data: { type: 'object', nullable: true, example: null } },
+    });
   });
 });

@@ -77,6 +77,10 @@ class InMemoryProducts {
     return Promise.resolve(id);
   }
 
+  deleteById(id: number): Promise<boolean> {
+    return Promise.resolve(this.rows.delete(id));
+  }
+
   update(id: number, values: ProductValues): Promise<void> {
     this.assertUnique(values.upcCode, id);
     this.rows.set(id, { ...values, id });
@@ -483,7 +487,7 @@ describe('ProductsController', () => {
     });
   });
 
-  it('listar, consultar, crear y editar quedan documentados en Swagger', async () => {
+  it('listar, consultar, crear, editar y eliminar quedan documentados en Swagger', async () => {
     const res = await request(server).get('/api/docs-json').expect(200);
     const document = res.body as OpenAPIObject;
 
@@ -506,6 +510,12 @@ describe('ProductsController', () => {
       expect.arrayContaining(['201', '400', '401', '403', '409']),
     );
 
+    const removal = document.paths['/products/{id}/delete'].get;
+    expect(removal?.summary).toBeDefined();
+    expect(Object.keys(removal?.responses ?? {})).toEqual(
+      expect.arrayContaining(['200', '400', '401', '403', '404']),
+    );
+
     for (const verb of ['put', 'patch'] as const) {
       const operation = document.paths['/products/{id}'][verb];
       expect(operation?.summary).toBeDefined();
@@ -516,5 +526,62 @@ describe('ProductsController', () => {
     expect(Object.keys(document.components?.schemas ?? {})).toEqual(
       expect.arrayContaining(['ProductDto', 'SaveProductDto']),
     );
+  });
+  describe('GET /products/:id/delete', () => {
+    const remove = (id: number | string, token: string): request.Test =>
+      request(server).get(`/products/${id}/delete`).set(as(token));
+
+    it('el admin lo elimina: 200 con { status, data: null } y desaparece del listado', async () => {
+      const created = await create();
+
+      const res = await remove(created.id, adminToken).expect(200);
+
+      expect(res.body).toEqual({ status: 200, data: null });
+      await request(server)
+        .get(`/products/${created.id}`)
+        .set(as(adminToken))
+        .expect(404);
+      const list = await request(server).get('/products').set(as(adminToken));
+      expect((list.body as ApiResponse<ProductDto[]>).data).toEqual([SEEDED]);
+    });
+
+    it('sin body, el token va en Authorization', async () => {
+      await remove(1, adminToken).expect(200);
+    });
+
+    it('el manager recibe 403 y el producto no se borra', async () => {
+      const res = await remove(1, managerToken).expect(403);
+      expect((res.body as ApiErrorResponse).status).toBe(403);
+      await request(server).get('/products/1').set(as(adminToken)).expect(200);
+    });
+
+    it('un id que no existe responde 404 con la envoltura de error', async () => {
+      const res = await remove(99, adminToken).expect(404);
+      expect(res.body as ApiErrorResponse).toEqual({
+        status: 404,
+        data: null,
+        message: 'El producto 99 no existe',
+      });
+    });
+
+    it('eliminar dos veces: la segunda recibe 404', async () => {
+      await remove(1, adminToken).expect(200);
+      await remove(1, adminToken).expect(404);
+    });
+
+    it.each(['abc', '0', '-1', '1.5', '99999999999'])(
+      'un id inválido (%s) responde 400, no 500',
+      async (id) => {
+        await remove(id, adminToken).expect(400);
+      },
+    );
+
+    it('sin token responde 401 y sin X-Jwt-Secret responde 400', async () => {
+      await request(server)
+        .get('/products/1/delete')
+        .set('X-Jwt-Secret', SECRET)
+        .expect(401);
+      await request(server).get('/products/1/delete').expect(400);
+    });
   });
 });

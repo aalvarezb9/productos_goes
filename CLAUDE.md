@@ -157,6 +157,7 @@ Criterio: cada acceso por clave debe ser O(1) (o O(log n) cuando solo un índice
 - `ia/` es obligatoria: `README.md` con herramientas y uso, `prompts/` con los prompts, `planes/` con planes o diseños; indicar qué se aceptó, modificó y descartó de lo generado por la IA, y por qué.
 - Decisiones que deben quedar escritas en "Supuestos y decisiones" del README:
   - Sin paginación: los endpoints de listado (`GET /products`, `GET /categories`, subcategorías) devuelven la colección completa. El PDF pide listar "todos los productos" (sección 9 y HU-02.1) y que el Front obtenga "el listado completo" para detectar UPC duplicados (HU-02.5); paginar cambiaría la forma de la respuesta (arreglo vs `{ data, meta }`) y devolvería menos filas por defecto, lo que podría leerse como perder registros del CSV (HU-01.3). Con 120 filas el costo es despreciable. Si el catálogo creciera, se añadiría paginación opcional.
+  - Eliminar con `GET /products/:id/delete`: lo exige el PDF (se usa desde un enlace de la tabla), pero un GET con efectos secundarios es poco seguro, porque un navegador, una vista previa de enlaces o un rastreador pueden ejecutarlo sin querer. El borrado es físico (la fila desaparece y su `upcCode` queda libre), solo para el admin, y al no tener body el token va en `Authorization`.
 - El README del proyecto incluye: pasos para levantar base de datos, API y Front; cómo ejecutar la carga; variables de entorno (con `.env` en el repo); credenciales de prueba y un ejemplo de login; sección breve "Supuestos y decisiones".
 
 ## Definición de terminado

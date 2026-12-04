@@ -104,6 +104,13 @@ export class ProductsService {
     return this.findOne(id);
   }
 
+  /** Borrado físico: el producto desaparece y su `upcCode` queda libre. */
+  async remove(id: number): Promise<void> {
+    if (!(await this.products.deleteById(id))) {
+      throw new NotFoundException(`El producto ${id} no existe`);
+    }
+  }
+
   /** La subcategoría debe pertenecer a la categoría indicada. */
   private async resolveSubcategory(dto: SaveProductDto): Promise<number> {
     const id = await this.products.findSubcategoryId(

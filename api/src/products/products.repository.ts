@@ -81,4 +81,13 @@ export class ProductsRepository {
   async update(id: number, values: ProductValues): Promise<void> {
     await this.products.update({ id }, values);
   }
+
+  /**
+   * Borrado físico por la llave primaria, en una sola operación. Devuelve
+   * `false` si no había ningún producto con ese id.
+   */
+  async deleteById(id: number): Promise<boolean> {
+    const result = await this.products.delete({ id });
+    return (result.affected ?? 0) > 0;
+  }
 }
