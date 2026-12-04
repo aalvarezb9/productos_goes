@@ -1,0 +1,170 @@
+# Plan de implementación · Parte 2: Front (`web/`)
+
+Generado por la IA a partir de `CLAUDE.md`, las especificaciones del backend y las decisiones del autor. Segunda parte del plan dividido (la primera es [`01-plan-backend.md`](01-plan-backend.md), ya completada); Docker y el cierre general se planifican en una tercera parte. Cada tarea es un commit (Conventional Commits, sin firma de IA) y sigue Spec Driven Development: especificación → test que falla → implementación mínima → refactor → commit. Ningún commit se ejecuta sin la aprobación del autor.
+
+## Alcance
+
+Los criterios de aceptación que el backend dejó marcados como "solo de Front":
+
+| Historia | Criterios de Front |
+|---|---|
+| HU-02 | 1 tabla con los campos pedidos · 4 validación de los tres campos obligatorios · 5 aviso de `upcCode` duplicado contra el listado completo · 6 listas de categoría y subcategoría · 7 formulario con los campos de auditoría, confirmación y listado actualizado · 8 confirmación antes de eliminar · 9 token en el body al crear y editar |
+| HU-03 | 4 token en `localStorage` y envío del token y de `X-Jwt-Secret` en cada petición · 6 cerrar sesión · pantalla de login |
+| HU-04 | 1 y 2 listado y detalle como manager · 3 sin opciones de crear, editar ni eliminar |
+| HU-E3 | Al cambiar la categoría se recargan las subcategorías y se limpia la selección anterior |
+
+**Requisito transversal (del autor):** toda petición al backend muestra un indicador de carga mientras espera la respuesta. Ver "Indicador de carga global".
+
+**Segundo requisito transversal (del autor):** todo botón o enlace al que el usuario no tiene permiso se **oculta** (no se deshabilita). Ver "Permisos por rol".
+
+**Tercer requisito transversal (del autor):** todo error o mensaje se muestra en un **toast**. Ver "Notificaciones".
+
+## Decisiones tomadas
+
+| Decisión | Resultado |
+|---|---|
+| Interfaz | **`react-bootstrap`** con Bootstrap 5, en lugar de Tailwind y componentes propios (decisión del autor: más rápido) |
+| Formularios | `react-hook-form` con `zod` y `@hookform/resolvers` (aprobado) |
+| Pruebas | Jest con Testing Library, como pide HU-E1 (aprobado) |
+| Renderizado | SPA: todo en Client Components (`'use client'`), porque el token vive en `localStorage` (`CLAUDE.md`) |
+| Paginación | Ninguna: el listado completo, como el PDF y la decisión 6 del backend |
+| Respuestas | El Front tolera `{ status, data }` y también el cuerpo directo (decisión 8) |
+| Puerto | 3001 |
+
+## Dependencias (versiones fijadas desde el principio)
+
+Aprendizaje del backend: `pnpm add` instala la última versión, que no siempre es la compatible. Se verificaron los `peerDependencies`.
+
+| Paquete | Versión | Nota |
+|---|---|---|
+| `next`, `eslint-config-next` | `^16.5` | Node ≥ 20.9; React 19. Si el esqueleto diera problemas, la alternativa estable es `^15.5` |
+| `react`, `react-dom` | `^19` | |
+| `react-bootstrap`, `bootstrap` | `^2.10`, `^5.3` | `react-bootstrap` admite `react >= 16.14` |
+| `react-hook-form` | `^7.92` | |
+| `zod` | `^4.6` | |
+| `@hookform/resolvers` | `^7` | Su peer admite `zod ^3.25 \|\| ^4` |
+| `jest`, `jest-environment-jsdom` | `^30` | Misma línea que el backend |
+| `@testing-library/react`, `@testing-library/dom`, `@testing-library/user-event` | `^16`, `^10`, `^14` | |
+| `@testing-library/jest-dom` | **`^6`** | La 8.x es para Vitest: pide `vitest` como peer. Con Jest va la 6.x |
+
+## Estructura de `web/`
+
+```
+web/
+├── next.config.ts            # output: 'standalone'; carga el .env de la raíz con @next/env
+├── jest.config.ts, jest.setup.ts
+├── app/                      # App Router; todas las páginas son Client Components
+│   ├── layout.tsx            # estilos de Bootstrap, AuthProvider
+│   ├── page.tsx              # redirige a /products o /login
+│   ├── login/page.tsx
+│   └── products/
+│       ├── page.tsx          # tabla
+│       ├── new/page.tsx
+│       └── [id]/page.tsx     # detalle (y [id]/edit/page.tsx)
+└── src/
+    ├── api/                  # client.ts (fetch único), errors.ts, products.ts, catalog.ts, auth.ts, types.ts
+    ├── auth/                 # session-storage.ts, jwt.ts, AuthProvider.tsx, RequireAuth.tsx
+    ├── hooks/                # useProducts, useCategories, useSubcategories
+    └── components/           # AppNavbar, ProductsTable, ProductForm, DeleteProductModal, ErrorAlert…
+```
+
+## Convenciones transversales
+
+### Cliente HTTP único (`src/api/client.ts`)
+- Base `NEXT_PUBLIC_API_URL`; secreto `NEXT_PUBLIC_JWT_SECRET`, que se envía en `X-Jwt-Secret` en **todas** las peticiones, incluido el login.
+- Lecturas (`GET`): el token va en `Authorization: Bearer`. Eliminar es también un `GET` (`/products/:id/delete`), con `Authorization`.
+- Escrituras (`POST`, `PUT`, `PATCH`): el token va en el body, en el campo `token`, como pide el PDF.
+- **Respuestas tolerantes**: `unwrap<T>` acepta `{ status, data }` y también el cuerpo directo, así que el login (`{ accessToken }`) y el resto pasan por el mismo cliente.
+- **Errores**: una clase `ApiError` con `status`, `message` y `detail`, construida con la envoltura de error `{ status, data: null, message, detail? }`. Un 401 cierra la sesión y lleva al login.
+- Tipado estricto, sin `any`: los tipos de los DTOs de la API se declaran en `src/api/types.ts`.
+
+### Indicador de carga global (toda petición)
+Un spinner por pantalla no garantiza que **toda** petición lo muestre: bastaría olvidarlo en una. Por eso se alimenta desde el único punto por el que pasan todas las peticiones:
+
+- **`request-tracker`** (`src/api/request-tracker.ts`): un contador de peticiones en curso. El cliente HTTP lo incrementa antes de llamar a `fetch` y lo decrementa en un `finally`, de modo que baja también ante un error, un fallo de red o una cancelación. Con peticiones simultáneas el contador sube y baja, y el indicador se mantiene hasta que termina la última. Nunca baja de cero.
+- **`useIsLoading()`**: lee el contador con `useSyncExternalStore`, de modo que cada componente se actualiza solo cuando el valor cambia.
+- **`GlobalSpinner`** (`src/components/GlobalSpinner.tsx`): el `Spinner` de react-bootstrap sobre una capa a pantalla completa que **bloquea la interfaz** mientras hay peticiones, lo que además evita enviar dos veces un formulario o un borrado. Es accesible: `role="status"` y un texto "Cargando…" visible solo para lectores de pantalla. Se monta una sola vez en el `layout`.
+- **Se muestra de inmediato**, sin retardo, como pide "toda petición". Contrapartida: con una API local puede parpadear en las respuestas muy rápidas. Si molestara, se añadiría un retardo mínimo configurable, pero entonces las peticiones muy rápidas no lo mostrarían.
+- **Candado**: una regla de ESLint (`no-restricted-globals`) prohíbe usar `fetch` fuera de `src/api/client.ts`, igual que en el backend se prohíbe el mapeo manual. Una prueba recorre todas las funciones de la API (login, listar, consultar, crear, editar, eliminar y las dos del catálogo) y comprueba que cada una activa el indicador mientras espera y lo apaga al terminar, con éxito o con error.
+
+### Sesión
+- `localStorage`, con una única clave que guarda `{ token, username, role }`. El rol se lee del payload del JWT (se decodifica, sin verificarlo: solo sirve para decidir qué se muestra, y **la API es la que impone los permisos**). El `username` es el que se escribió en el login, porque el token solo lleva `sub` y `role`.
+- `AuthProvider` lee `localStorage` dentro de un `useEffect` y expone un estado de carga, para evitar el desajuste de hidratación.
+- Toda lectura de `localStorage` va dentro de `try/catch` (puede lanzar en navegación privada).
+- `RequireAuth` envuelve las páginas protegidas y redirige a `/login` si no hay sesión. El manager que entra a `/products/new` o a una edición se redirige al listado (solo UX: la API ya responde 403).
+
+### Notificaciones (todo error o mensaje, en un toast)
+Igual que el indicador de carga, se resuelve en un solo punto para que ninguna pantalla pueda olvidarlo:
+
+- **Almacén de notificaciones** (`src/notifications/notification-store.ts`): un almacén externo (como el contador de peticiones) con `notify(...)` y `dismiss(...)`. Al no depender de un contexto de React, lo puede llamar directamente el cliente HTTP. `useNotifications()` lo lee con `useSyncExternalStore`.
+- **`ToastHost`** (`src/components/ToastHost.tsx`): `ToastContainer` y `Toast` de react-bootstrap, montados **una sola vez** en el `layout`, en la esquina superior derecha. Variantes `success`, `danger`, `warning` e `info`; `role="alert"` y `aria-live` asertivo para los errores y cortés para el resto; siempre se pueden cerrar con un botón.
+- **Qué se muestra, sin que la pantalla lo pida:**
+  1. **Todo error de la API**, desde el cliente HTTP: el `message` de la envoltura de error, un 401 (usuario inexistente, contraseña incorrecta, token inválido) y un fallo de red ("No se pudo conectar con el servidor").
+  2. **El detalle técnico** (`detail`) cuando la API lo envía (errores inesperados, HU-02.10), en un desplegable "Ver detalle técnico" dentro del propio toast, para que soporte lo identifique rápido.
+  3. **Las confirmaciones**: inicio y cierre de sesión, producto creado, actualizado y eliminado (HU-02.7: "veo una confirmación con el listado actualizado").
+  4. **Los errores inesperados del navegador** (`error` y `unhandledrejection`), con un aviso genérico.
+  5. **Un formulario inválido**: un toast "Revisa los campos marcados" al intentar enviarlo.
+- **Excepción deliberada, para que el autor la confirme**: el error de un campo concreto (por ejemplo "upcCode es obligatorio") sigue **también** junto al campo, porque un toast no puede señalar cuál es y la accesibilidad del formulario lo necesita. Aun así el envío fallido lanza el toast resumen.
+- **Duración**: las confirmaciones se cierran solas a los 4 s y los errores a los 8 s, que es más tiempo para leerlos; todos se pueden cerrar antes. Como máximo hay 4 visibles, y un mensaje idéntico a uno ya visible no se duplica.
+- **Candado**: una regla de ESLint prohíbe `alert(...)` y `window.alert(...)`, y una prueba recorre todas las funciones de la API comprobando que un error 4xx, un 5xx y un fallo de red muestran un toast con el mensaje.
+
+### Permisos por rol (ocultar lo que no se puede hacer)
+La regla se resuelve en un solo sitio, para que ninguna pantalla tenga que acordarse de aplicarla:
+
+- **Tabla de permisos** (`src/auth/permissions.ts`): un `Map<Role, ReadonlySet<Action>>`, con `Action` = `view`, `create`, `edit` y `delete`. Refleja lo que impone la API (admin: las cuatro; manager: solo `view`), y la consulta es O(1).
+- **`usePermissions()`**: devuelve `can(action)` según el rol de la sesión. Sin sesión no se puede nada.
+- **`<Can action="...">`**: envuelve cualquier botón, enlace o columna restringida y **no renderiza nada** si no hay permiso. Se oculta en lugar de deshabilitarse, como pide el autor. Los botones "Nuevo producto", "Editar" y "Eliminar" van siempre dentro de `<Can>`.
+- **Rutas**: `RequireAuth` acepta una acción requerida (`<RequireAuth action="create">`); quien entra a mano a `/products/new` o a una edición sin permiso va al listado. Es solo experiencia de usuario: **la API es la que impone los permisos** y responde 403.
+- **Cuando el permiso depende de la fila o la columna**, la columna entera de acciones desaparece para el manager, no solo sus botones, para no dejar una columna vacía.
+- **Candado**: una prueba recorre la tabla completa de acciones por cada rol y comprueba, con la interfaz real, que cada botón restringido existe para quien tiene permiso y no existe (no está solo oculto con estilos) para quien no lo tiene.
+
+### Interfaz con react-bootstrap
+`Navbar`, `Table` (responsive), `Form`, `Button`, `Modal` (confirmar eliminar), `Alert` y `Toast` (confirmaciones), `Spinner`. Los estados de carga, error y vacío se muestran siempre. Cada elemento que las pruebas necesiten lleva un nombre accesible (etiquetas y roles), no `data-testid`, salvo donde no haya alternativa.
+
+### Formularios (`react-hook-form` + `zod`)
+- El esquema de `zod` replica las reglas de la API: `upcCode` obligatorio de 12 dígitos (texto), `categoryCode` y `subCategoryCode` obligatorios, `upcDescription` opcional de hasta 255, fechas en UTC ISO sin milisegundos (validadas con calendario) y usuarios no vacíos de hasta 100.
+- **`upcCode` duplicado (HU-02.5)**: el Front baja el listado completo una vez, lo guarda en un `Set<string>` y comprueba con `set.has(...)` antes de enviar; al editar se excluye el UPC del propio producto. La API sigue siendo la autoridad: un 409 se muestra como error del campo.
+- **Campos de auditoría (HU-02.7)**: se muestran y viajan en el formulario, "tal como el usuario los ve". Al crear se rellenan con la fecha actual (UTC ISO sin milisegundos) y el usuario de la sesión; al editar se prellenan con los del producto, con `updatedDate` y `modifiedBy` actualizados.
+- **Listas dependientes (HU-E3)**: las categorías se cargan una vez; al elegir una se piden sus subcategorías (`GET /categories/:code/subcategories`) y se limpia la subcategoría anterior. Un `Map<categoryCode, Subcategory[]>` guarda las ya pedidas, de modo que cada categoría se consulta una sola vez.
+
+### Complejidad (`CLAUDE.md`)
+`Set` de UPC para duplicados, `Map` por `id` para detalle, edición y borrado, `Map` de subcategorías por categoría, `useMemo` para lo derivado y `key={product.id}` estable en las listas. El recorrido único del listado completo es la excepción aceptada.
+
+### Pruebas
+- Las notificaciones se prueban con el almacén, el componente y, sobre todo, con cada función de la API (error 4xx, 5xx y fallo de red).
+- Los permisos se prueban con una matriz (rol por acción) contra la interfaz real, no con una lista de casos sueltos.
+- El indicador de carga se prueba en tres niveles: el contador, el componente y, sobre todo, cada función de la API.
+- Jest con `next/jest` y el entorno `jsdom`, más Testing Library y `user-event`.
+- `fetch` simulado con un ayudante tipado (sin `any` y sin una dependencia nueva): cada prueba declara qué responde cada ruta y comprueba las cabeceras y el cuerpo enviados.
+- Un spec por módulo o componente: los casos de uso nuevos se añaden al spec existente, no a un archivo por acción (`CLAUDE.md`).
+
+## Tareas
+
+| # | Tarea | Tests / verificación | Commit propuesto |
+|---|---|---|---|
+| F0 | Especificaciones del Front en `specs/front/`, una por historia, con los criterios Dado / Cuando / Entonces de la tabla de alcance | Revisión manual | `docs(specs): agregar especificaciones del Front` |
+| F1 | Esqueleto de Next.js en `web/` con pnpm, TypeScript estricto, `output: 'standalone'`, puerto 3001, `engines`, ESLint con las reglas del backend (sin `any`, tipos de retorno) y react-bootstrap; las variables `NEXT_PUBLIC_*` entran en el `.env` de la raíz y `next.config.ts` lo carga | `pnpm build`, `pnpm lint` y `pnpm typecheck` pasan; la página raíz carga con los estilos de Bootstrap | `chore(web): crear esqueleto de Next.js con react-bootstrap` |
+| F2 | Jest, `jest-environment-jsdom` y Testing Library, con `jest-dom` 6 | Una prueba de humo sobre un componente; `pnpm test` en verde | `chore(web): configurar Jest y Testing Library` |
+| F3 | Indicador de carga global: `request-tracker`, `useIsLoading` y `GlobalSpinner` montado en el `layout` | El contador sube y baja con peticiones simultáneas, baja ante un error y nunca es negativo; el spinner no se muestra con el contador en 0, aparece con `role="status"` y su texto accesible cuando hay peticiones en curso y desaparece al terminar la última | `feat(web): agregar indicador de carga global` |
+| F4 | Notificaciones: almacén, `useNotifications` y `ToastHost` montado en el `layout`, con los avisos de errores inesperados del navegador | Se añade y se cierra una notificación; el máximo de 4 visibles; un mensaje idéntico no se duplica; auto-cierre a los 4 s (confirmaciones) y 8 s (errores) con reloj simulado; variantes y `role="alert"`; el detalle técnico en el desplegable; `error` y `unhandledrejection` muestran el aviso genérico | `feat(web): agregar notificaciones con toasts` |
+| F5 | Cliente HTTP tipado y `ApiError`, conectado al indicador y a las notificaciones, con las reglas de ESLint que prohíben `fetch` fuera del cliente y `alert` | Cabeceras de lectura, escritura y login; `token` en el body; respuesta envuelta y directa; error con `message` y `detail`; 401; **el indicador está activo mientras la petición está pendiente y se apaga con éxito, con error de la API y con fallo de red; un 4xx, un 5xx y un fallo de red muestran un toast con el mensaje, y el detalle cuando existe**; un archivo de ejemplo con `fetch` o con `alert` falla el lint | `feat(web): agregar cliente HTTP tipado y manejo de errores` |
+| F6 | Sesión y permisos: almacenamiento seguro, lectura del rol del JWT, `AuthProvider`, tabla de permisos, `usePermissions`, `<Can>` y `RequireAuth` con acción requerida | Persistencia entre recargas, `localStorage` que lanza, redirección sin sesión, rol correcto; la matriz completa de acciones por rol: el admin ve las cuatro, el manager solo `view`, sin sesión no se puede nada; `<Can>` no renderiza el contenido sin permiso y sí con permiso; `RequireAuth` redirige al listado a quien no tiene la acción | `feat(web): agregar sesión, permisos por rol y guard de rutas` |
+| F7 | Pantalla de login y cierre de sesión (HU-03.4 y 03.6) | Login válido guarda el token, muestra un toast de bienvenida y entra; los dos 401 muestran su mensaje **en un toast**; logout descarta el token, avisa con un toast y vuelve a `/login`; el login también muestra el indicador | `feat(web): agregar login y logout` |
+| F8 | Tabla de productos y detalle (HU-02.1 y 02.2, HU-04.1 y 04.2) | Columnas pedidas; estados de carga y vacío; un error de carga se muestra en un toast; detalle con toda la información; 404 con mensaje claro en un toast | `feat(web): listar productos y ver detalle` |
+| F9 | Formulario crear/editar con `react-hook-form` y `zod`, duplicados y listas dependientes (HU-02.4 a 02.7 y 02.9, HU-E3) | Los tres obligatorios señalados junto al campo y con un toast "Revisa los campos marcados"; `upcCode` de 12 dígitos; duplicado detectado con el `Set` antes de enviar y el 409 como error del campo y como toast; cambiar la categoría recarga y limpia la subcategoría; se envían la auditoría y el `token` en el body; confirmación en un toast y listado actualizado | `feat(web): formulario de productos con validaciones` |
+| F10 | Eliminar con confirmación (HU-02.8) y revisión de que **todo** botón restringido de la tabla, el detalle y el formulario esté dentro de `<Can>` (HU-04.3) | El modal pide confirmación y, al confirmar, el producto desaparece y se avisa con un toast; cancelar no borra; con el manager no existen en la interfaz "Nuevo producto", "Editar" ni "Eliminar" ni la columna de acciones, y con el admin sí; entrar a mano a una ruta sin permiso redirige | `feat(web): eliminar productos y ocultar acciones sin permiso` |
+| F11 | Umbrales de cobertura y recorrido de punta a punta en el navegador contra la API real | `pnpm test:cov` con umbrales; checklist manual de los criterios de Front con admin y manager, que incluye comprobar que el indicador de carga y los toasts aparecen donde corresponde | `test(web): fijar umbrales de cobertura` |
+
+## Verificación final del Front
+
+Recorrido en el navegador con la API y la base reales, con las dos cuentas: login, listado, detalle, crear, editar, duplicado, listas dependientes, eliminar, vista del manager y cierre de sesión. El resultado se anota en `ia/`.
+
+## Puntos a confirmar
+
+1. **Next.js 16 o 15.** Propongo la 16 (la última estable) y volver a la 15 solo si el esqueleto diera problemas.
+2. **Campos de auditoría editables.** Propongo mostrarlos prellenados y dejarlos editables, validados como la API. La alternativa es mostrarlos de solo lectura.
+3. **Formato de las fechas en pantalla.** Propongo mostrar el UTC ISO tal como lo devuelve la API, que es lo que el usuario ve y lo que se reenvía. La alternativa es una fecha local legible.
+4. **Mocks de `fetch` propios** en lugar de MSW, para no añadir una dependencia.
+6. **Errores de campo en el formulario**: además del toast, siguen también junto al campo (accesibilidad). Si prefieres solo el toast, se quita el mensaje del campo.
+7. **Duración de los toasts**: 4 s las confirmaciones y 8 s los errores.
+5. **El indicador aparece de inmediato**, sin retardo mínimo. Es lo que implica "toda petición", a costa de un posible parpadeo en las respuestas muy rápidas.
