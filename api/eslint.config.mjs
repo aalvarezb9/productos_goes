@@ -36,4 +36,34 @@ export default tseslint.config(
       "prettier/prettier": ["error", { endOfLine: "auto" }],
     },
   },
+  {
+    // Mapeo entidad -> DTO: solo con plainToInstance y decoradores en el DTO.
+    // La carga (src/load) queda fuera: sus .map construyen valores de inserción
+    // y el resumen, no convierten entidades en DTOs de salida.
+    files: ['src/**/*.service.ts'],
+    ignores: ['src/load/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'FunctionDeclaration[id.name=/^to[A-Za-z0-9]*(Dto|Response)$/]',
+          message:
+            'No uses funciones de mapeo manuales (toXxxDto) en los servicios: usa plainToInstance(Dto, entidad, TO_DTO_OPTIONS) con @Expose()/@Transform() en el DTO.',
+        },
+        {
+          selector:
+            'VariableDeclarator[id.name=/^to[A-Za-z0-9]*(Dto|Response)$/]',
+          message:
+            'No uses funciones de mapeo manuales (toXxxDto) en los servicios: usa plainToInstance(Dto, entidad, TO_DTO_OPTIONS) con @Expose()/@Transform() en el DTO.',
+        },
+        {
+          selector:
+            "CallExpression[callee.property.name='map'] > ArrowFunctionExpression[body.type='ObjectExpression']",
+          message:
+            'No conviertas entidades a DTO con .map(x => ({ ... })) en un servicio: usa plainToInstance(Dto, entidades, TO_DTO_OPTIONS) con @Expose()/@Transform() en el DTO.',
+        },
+      ],
+    },
+  },
 );

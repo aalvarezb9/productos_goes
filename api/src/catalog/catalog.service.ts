@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { TO_DTO_OPTIONS } from '../common/utils/to-dto-options';
 import { CatalogRepository } from './catalog.repository';
 import { CategoryDto } from './dto/category.dto';
 import { SubcategoryDto } from './dto/subcategory.dto';
@@ -9,7 +11,7 @@ export class CatalogService {
 
   async listCategories(): Promise<CategoryDto[]> {
     const categories = await this.catalog.findAllCategories();
-    return categories.map(({ code, name }) => ({ code, name }));
+    return plainToInstance(CategoryDto, categories, TO_DTO_OPTIONS);
   }
 
   /**
@@ -28,9 +30,6 @@ export class CatalogService {
     ) {
       throw new NotFoundException(`La categoría ${code} no existe`);
     }
-    return subcategories.map((s) => ({
-      code: s.code,
-      categoryCode: s.categoryCode,
-    }));
+    return plainToInstance(SubcategoryDto, subcategories, TO_DTO_OPTIONS);
   }
 }
