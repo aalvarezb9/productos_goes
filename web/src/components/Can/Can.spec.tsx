@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import Link from 'next/link';
 import { AuthProvider } from '@/components/AuthProvider';
 import { PERMISSIONS } from '@/auth/permissions';
 import { saveSession } from '@/auth/session-storage';
@@ -72,7 +73,7 @@ describe('Can', () => {
     render(
       <AuthProvider>
         <Can action="edit">
-          <a href="/products/1/edit">Editar</a>
+          <Link href="/products/1/edit">Editar</Link>
           <button type="button">Eliminar</button>
         </Can>
       </AuthProvider>,

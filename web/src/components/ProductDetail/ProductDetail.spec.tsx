@@ -1,0 +1,243 @@
+import { render, screen } from '@testing-library/react';
+import { saveSession } from '@/auth/session-storage';
+import type { Role } from '@/auth/types';
+import { AuthProvider } from '@/components/AuthProvider';
+import { RequireAuth } from '@/components/RequireAuth';
+import { getNotifications } from '@/notifications/notification-store';
+import {
+  jsonResponse,
+  mockFetch,
+  respondWithJson,
+  sentRequest,
+  type FetchMock,
+} from '@/testing/mock-fetch';
+import { makeProduct } from '@/testing/product-fixtures';
+import { makeSession } from '@/testing/session-fixtures';
+import { ProductDetail } from './ProductDetail';
+
+describe('ProductDetail', () => {
+  let fetchMock: FetchMock;
+
+  function renderDetail(id = '1', role: Role = 'admin'): void {
+    saveSession(makeSession(role));
+    render(
+      <AuthProvider>
+        <RequireAuth>
+          <ProductDetail id={id} />
+        </RequireAuth>
+      </AuthProvider>,
+    );
+  }
+
+  /** El valor que se muestra junto a una etiqueta del detalle. */
+  const valueOf = (label: string): string | null =>
+    screen.getByText(label, { selector: 'dt' }).nextElementSibling
+      ?.textContent ?? null;
+
+  beforeEach(() => {
+    fetchMock = mockFetch();
+    respondWithJson(fetchMock, 200, { status: 200, data: makeProduct() });
+  });
+
+  describe('contenido (HU-02.2)', () => {
+    it('muestra toda la información del producto', async () => {
+      renderDetail();
+
+      await screen.findByText('Descripción', { selector: 'dt' });
+      expect(valueOf('Descripción')).toBe(
+        'Bebida Energizante Sin Azúcar 473ml Pack 6',
+      );
+      expect(valueOf('UPC')).toBe('795106933306');
+      expect(valueOf('Categoría')).toBe('BEB');
+      expect(valueOf('Subcategoría')).toBe('BEB-ENE');
+      expect(valueOf('Fecha de alta')).toBe('2026-01-15T14:30:00Z');
+      expect(valueOf('Agregado por')).toBe('dhernandez');
+      expect(valueOf('Fecha de modificación')).toBe('2026-01-16T10:00:00Z');
+      expect(valueOf('Modificado por')).toBe('kmartinez');
+    });
+
+    it('muestra exactamente esos ocho datos, en ese orden', async () => {
+      renderDetail();
+
+      await screen.findByText('UPC', { selector: 'dt' });
+      expect(
+        screen.getAllByRole('term').map((term) => term.textContent),
+      ).toEqual([
+        'Descripción',
+        'UPC',
+        'Categoría',
+        'Subcategoría',
+        'Fecha de alta',
+        'Agregado por',
+        'Fecha de modificación',
+        'Modificado por',
+      ]);
+    });
+
+    it('un UPC con ceros a la izquierda se muestra completo', async () => {
+      respondWithJson(fetchMock, 200, {
+        status: 200,
+        data: makeProduct({ id: 3, upcCode: '000000000007' }),
+      });
+      renderDetail('3');
+
+      await screen.findByText('UPC', { selector: 'dt' });
+      expect(valueOf('UPC')).toBe('000000000007');
+    });
+
+    it('un producto sin descripción muestra un guion', async () => {
+      respondWithJson(fetchMock, 200, {
+        status: 200,
+        data: makeProduct({ upcDescription: null }),
+      });
+      renderDetail();
+
+      await screen.findByText('UPC', { selector: 'dt' });
+      expect(valueOf('Descripción')).toBe('—');
+    });
+
+    it('permite volver al listado', async () => {
+      renderDetail();
+
+      const link = await screen.findByRole('link', {
+        name: 'Volver al listado',
+      });
+      expect(link).toHaveAttribute('href', '/products');
+    });
+  });
+
+  describe('la petición', () => {
+    it('es GET /products/:id con el token en Authorization y el secreto en X-Jwt-Secret', async () => {
+      const session = makeSession('admin');
+      saveSession(session);
+      render(
+        <AuthProvider>
+          <RequireAuth>
+            <ProductDetail id="7" />
+          </RequireAuth>
+        </AuthProvider>,
+      );
+
+      await screen.findByText('UPC', { selector: 'dt' });
+      const sent = sentRequest(fetchMock);
+      expect(sent.method).toBe('GET');
+      expect(new URL(sent.url).pathname).toBe('/products/7');
+      expect(sent.headers.get('Authorization')).toBe(`Bearer ${session.token}`);
+      expect(sent.headers.get('X-Jwt-Secret')).toBe('test-secret');
+    });
+
+    it('codifica el id para que un valor raro no cambie la ruta', async () => {
+      renderDetail('1/delete');
+
+      await screen.findByText('UPC', { selector: 'dt' });
+      expect(new URL(sentRequest(fetchMock).url).pathname).toBe(
+        '/products/1%2Fdelete',
+      );
+    });
+
+    it('pide el producto una sola vez', async () => {
+      renderDetail();
+
+      await screen.findByText('UPC', { selector: 'dt' });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('estados', () => {
+    it('mientras carga muestra "Cargando producto…" y ningún dato', async () => {
+      let release!: (response: Response) => void;
+      fetchMock.mockImplementation(
+        () =>
+          new Promise<Response>((resolve) => {
+            release = resolve;
+          }),
+      );
+      renderDetail();
+
+      expect(await screen.findByText('Cargando producto…')).toBeVisible();
+      expect(
+        screen.queryByText('UPC', { selector: 'dt' }),
+      ).not.toBeInTheDocument();
+
+      release(jsonResponse(200, { status: 200, data: makeProduct() }));
+      await screen.findByText('UPC', { selector: 'dt' });
+      expect(screen.queryByText('Cargando producto…')).not.toBeInTheDocument();
+    });
+
+    it('un id que no existe muestra el mensaje de la API en un toast y no el detalle (HU-02.3)', async () => {
+      respondWithJson(fetchMock, 404, {
+        status: 404,
+        data: null,
+        message: 'El producto 99 no existe',
+      });
+      renderDetail('99');
+
+      expect(
+        await screen.findByText('No se pudo cargar el producto'),
+      ).toBeVisible();
+      expect(getNotifications().map((n) => n.message)).toEqual([
+        'El producto 99 no existe',
+      ]);
+      expect(
+        screen.queryByText('UPC', { selector: 'dt' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('tras un error se puede volver al listado', async () => {
+      respondWithJson(fetchMock, 404, {
+        status: 404,
+        data: null,
+        message: 'El producto 99 no existe',
+      });
+      renderDetail('99');
+
+      const link = await screen.findByRole('link', {
+        name: 'Volver al listado',
+      });
+      expect(link).toHaveAttribute('href', '/products');
+    });
+
+    it('un error inesperado lleva su detalle técnico al toast (HU-02.10)', async () => {
+      respondWithJson(fetchMock, 500, {
+        status: 500,
+        data: null,
+        message: 'fallo inesperado',
+        detail: 'Error: fallo inesperado\n    at ProductsService.findOne',
+      });
+      renderDetail();
+
+      await screen.findByText('No se pudo cargar el producto');
+      expect(getNotifications()[0]).toMatchObject({
+        message: 'fallo inesperado',
+        detail: 'Error: fallo inesperado\n    at ProductsService.findOne',
+      });
+    });
+
+    it('un fallo de red se avisa en un toast', async () => {
+      fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+      renderDetail();
+
+      await screen.findByText('No se pudo cargar el producto');
+      expect(getNotifications().map((n) => n.message)).toEqual([
+        'No se pudo conectar con el servidor',
+      ]);
+    });
+  });
+
+  describe('rol manager (HU-04.2)', () => {
+    it('ve toda la información, sin botones de editar ni de eliminar (HU-04.3b)', async () => {
+      renderDetail('1', 'manager');
+
+      await screen.findByText('UPC', { selector: 'dt' });
+      expect(valueOf('Descripción')).toBe(
+        'Bebida Energizante Sin Azúcar 473ml Pack 6',
+      );
+      expect(
+        screen.queryByRole('button', { name: /Editar|Eliminar/ }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('link', { name: /Editar|Eliminar/ }),
+      ).not.toBeInTheDocument();
+    });
+  });
+});
