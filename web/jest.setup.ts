@@ -1,8 +1,13 @@
 // Añade los comparadores de interfaz (toBeInTheDocument, toBeVisible,
 // toHaveAccessibleName, toBeDisabled…) a todas las pruebas.
 import '@testing-library/jest-dom';
+import { resetClient } from '@/api/client';
 import { resetRequestTracker } from '@/api/request-tracker';
 import { resetNotifications } from '@/notifications/notification-store';
+
+// Las variables públicas que el Front lee en tiempo de ejecución.
+process.env.NEXT_PUBLIC_API_URL = 'http://api.test';
+process.env.NEXT_PUBLIC_JWT_SECRET = 'test-secret';
 
 beforeEach(() => {
   // jsdom no trae `fetch`. Hasta que una prueba lo simule, cualquier llamada
@@ -22,4 +27,5 @@ afterEach(() => {
   // siguientes.
   resetRequestTracker();
   resetNotifications();
+  resetClient();
 });

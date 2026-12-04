@@ -28,6 +28,46 @@ export default defineConfig([
       'prettier/prettier': ['error', { endOfLine: 'auto' }],
     },
   },
+  {
+    // Toda petición pasa por el cliente HTTP único (`src/api/client.ts`): es lo
+    // que alimenta el indicador de carga y el toast de error. Y ningún aviso va
+    // en un `alert`: todo mensaje sale en un toast. Las pruebas pueden llamar a
+    // `fetch` para comprobar su propia simulación.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/api/client.ts', 'src/**/*.spec.{ts,tsx}', 'src/testing/**'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        {
+          name: 'fetch',
+          message:
+            'Usa el cliente HTTP de src/api/client.ts: así la petición muestra el indicador de carga y los errores salen en un toast.',
+        },
+        {
+          name: 'alert',
+          message:
+            'Usa notify de src/notifications: todo mensaje sale en un toast.',
+        },
+      ],
+      'no-restricted-properties': [
+        'error',
+        ...['window', 'globalThis', 'self'].flatMap((object) => [
+          {
+            object,
+            property: 'fetch',
+            message:
+              'Usa el cliente HTTP de src/api/client.ts: así la petición muestra el indicador de carga y los errores salen en un toast.',
+          },
+          {
+            object,
+            property: 'alert',
+            message:
+              'Usa notify de src/notifications: todo mensaje sale en un toast.',
+          },
+        ]),
+      ],
+    },
+  },
   globalIgnores([
     '.next/**',
     'out/**',

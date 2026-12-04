@@ -1,4 +1,6 @@
+import { configureClient, request } from '@/api/client';
 import { getPendingCount, track } from '@/api/request-tracker';
+import { mockFetch, respondWithJson, sentRequest } from './mock-fetch';
 import { getNotifications, notify } from '@/notifications/notification-store';
 
 describe('entorno de pruebas (jest.setup.ts)', () => {
@@ -45,6 +47,28 @@ describe('entorno de pruebas (jest.setup.ts)', () => {
 
     it('la prueba siguiente empieza sin peticiones en curso', () => {
       expect(getPendingCount()).toBe(0);
+    });
+  });
+
+  describe('cliente HTTP', () => {
+    it('una prueba puede registrar un gestor de sesión', () => {
+      configureClient({ getToken: () => 'token-de-la-prueba' });
+
+      expect(true).toBe(true);
+    });
+
+    it('la prueba siguiente no hereda la sesión: la petición sale sin Authorization', async () => {
+      const fetchMock = mockFetch();
+      respondWithJson(fetchMock, 200, { status: 200, data: null });
+
+      await request('/products');
+
+      expect(sentRequest(fetchMock).headers.has('Authorization')).toBe(false);
+    });
+
+    it('las variables públicas de la API están definidas', () => {
+      expect(process.env.NEXT_PUBLIC_API_URL).toBe('http://api.test');
+      expect(process.env.NEXT_PUBLIC_JWT_SECRET).toBe('test-secret');
     });
   });
 
