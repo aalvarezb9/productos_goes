@@ -16,13 +16,13 @@ Criterios de Front de [HU-02](../HU-02-gestion-de-productos.md): tabla, detalle,
 
 ### CU-F02.3 Registrar un producto
 - **Actor:** admin.
-- **Flujo:** pulsa "Nuevo producto", completa el formulario y pulsa "Guardar".
-- **Resultado:** el producto queda creado, ve un toast "Producto creado" y vuelve al listado actualizado.
+- **Flujo:** pulsa "Nuevo producto" en el listado, se abre una modal con el formulario, lo completa y pulsa "Guardar".
+- **Resultado:** el producto queda creado, la modal se cierra, ve un toast "Producto creado" y el listado se actualiza.
 
 ### CU-F02.4 Editar un producto
 - **Actor:** admin.
-- **Flujo:** pulsa "Editar" en una fila, cambia datos y pulsa "Guardar".
-- **Resultado:** toast "Producto actualizado" y listado actualizado.
+- **Flujo:** pulsa "Editar" en una fila (o en el detalle), se abre la misma modal con los datos del producto, cambia lo que quiera y pulsa "Guardar".
+- **Resultado:** la modal se cierra, toast "Producto actualizado" y el listado (o el detalle) se actualiza.
 
 ### CU-F02.5 Eliminar un producto
 - **Actor:** admin.
@@ -43,7 +43,15 @@ Criterios de Front de [HU-02](../HU-02-gestion-de-productos.md): tabla, detalle,
 
 **HU-02.3** Dado un `id` que no existe, cuando abro su detalle o su edición, entonces veo el mensaje claro de la API ("El producto N no existe") en un toast y no se muestra el formulario ni el detalle.
 
-### Formulario: crear y editar
+### Formulario: crear y editar (en una modal)
+
+**HU-02.11** Dado el listado, cuando pulso "Nuevo producto" o "Editar" en una fila, o "Editar" en el detalle, entonces se abre una modal ("Nuevo producto" o "Editar producto") con el formulario, en la misma página y sin cambiar de ruta. Al editar trae los datos del producto.
+
+**HU-02.11b** Dada la modal, cuando pulso "Cancelar", la equis, o la tecla Escape, entonces se cierra sin enviar nada ni recargar la pantalla. Pulsar fuera de la ventana no la cierra, para no perder lo escrito por un clic perdido.
+
+**HU-02.11c** Dada la modal, cuando guardo con éxito, entonces se cierra, se muestra el toast y la pantalla que la abrió se vuelve a pedir (el listado o el detalle). Cuando falla, la modal sigue abierta con lo escrito.
+
+**HU-02.11d** Dada la modal, mientras se envía, entonces el botón "Guardar" no se puede volver a pulsar.
 
 **HU-02.4** Dado el formulario, cuando intento guardar sin `upcCode`, `categoryCode` o `subCategoryCode`, entonces no se envía y cada campo faltante muestra "… es obligatorio" junto al campo y se muestra un toast "Revisa los campos marcados".
 
@@ -71,7 +79,7 @@ Criterios de Front de [HU-02](../HU-02-gestion-de-productos.md): tabla, detalle,
 
 **HU-02.9b** Dado el envío, entonces `categoryCode` y `subCategoryCode` se envían como los eligió el usuario, sin importar mayúsculas o minúsculas, porque se eligen de una lista.
 
-**HU-02.9c** Dado el envío, cuando termina bien, entonces se vuelve al listado, que se vuelve a pedir a la API y el `Set` de UPC se actualiza. Cuando falla, el usuario permanece en el formulario con lo que escribió y no se pierde nada.
+**HU-02.9c** Dado el envío, cuando termina bien, entonces se cierra la modal y la pantalla se vuelve a pedir a la API (la próxima vez que se abra el formulario, el `Set` de UPC se calcula de nuevo). Cuando falla, el usuario permanece en el formulario con lo que escribió y no se pierde nada.
 
 **HU-02.9d** Dado el formulario, mientras se envía, entonces no se puede enviar de nuevo (el indicador de carga bloquea la interfaz).
 

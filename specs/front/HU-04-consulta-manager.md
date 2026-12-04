@@ -9,10 +9,10 @@ Criterios de Front de [HU-04](../HU-04-consulta-manager.md). Aplica el requisito
 - **Flujo:** inicia sesión y entra a `/products`; abre el detalle de un producto.
 - **Resultado:** ve el mismo listado y detalle que el admin, sin ninguna opción de modificar.
 
-### CU-F04.2 Intentar entrar a una pantalla de edición
+### CU-F04.2 Buscar cómo crear o editar
 - **Actor:** manager.
-- **Flujo:** escribe a mano `/products/new` o la ruta de edición de un producto.
-- **Resultado:** se le lleva al listado.
+- **Flujo:** revisa el listado y el detalle.
+- **Resultado:** no encuentra ningún botón que abra el formulario, porque la creación y la edición son una modal sin ruta propia.
 
 ## Criterios de aceptación
 
@@ -24,7 +24,7 @@ Criterios de Front de [HU-04](../HU-04-consulta-manager.md). Aplica el requisito
 
 **HU-04.3b** Dado el detalle de un producto como manager, entonces no hay botones "Editar" ni "Eliminar".
 
-**HU-04.3c** Dado un manager que entra a mano a `/products/new` o a `/products/:id/edit`, entonces se le redirige al listado, sin llegar a ver el formulario.
+**HU-04.3c** Dado un manager, entonces no existe en la página ningún botón que abra la modal de crear o de editar ("Nuevo producto", "Editar" en el listado ni "Editar" en el detalle), así que no puede llegar al formulario. No hay rutas de creación ni de edición a las que entrar a mano.
 
 **HU-04.3d** Dado el mismo producto, cuando lo ve un admin, entonces sí aparecen "Nuevo producto", "Editar" y "Eliminar" junto a "Ver" (la misma pantalla, distinta según el rol).
 

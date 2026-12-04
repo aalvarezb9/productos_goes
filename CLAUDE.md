@@ -96,7 +96,7 @@ El borrado es un GET porque se usa desde un enlace de la tabla.
 - La SubCategoría debe pertenecer a la Categoría indicada.
 - Crear y editar envían también `DateAdded`, `AddedBy`, `UpdatedDate` y `ModifiedBy`, tal como el usuario los ve en pantalla.
 - Un error inesperado devuelve el mensaje técnico completo, incluido el detalle (filtro global de excepciones).
-- Front: tabla con UpcDescription, UpcCode, Categoría, SubCategoría, fecha de alta y de modificación; detalle; formulario crear/editar; borrado con confirmación; confirmación y listado actualizado tras guardar. El manager no ve crear, editar ni eliminar.
+- Front: tabla con UpcDescription, UpcCode, Categoría, SubCategoría, fecha de alta y de modificación; detalle; formulario crear/editar dentro de una modal, en la misma página del listado (y desde el detalle), sin rutas propias; borrado con confirmación; confirmación y listado actualizado tras guardar. El manager no ve crear, editar ni eliminar.
 
 ## Extras (obligatorios en este proyecto, ver regla de terminado)
 

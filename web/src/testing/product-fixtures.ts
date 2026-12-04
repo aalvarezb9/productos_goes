@@ -1,3 +1,4 @@
+import type { Category, Subcategory } from '@/api/catalog';
 import type { Product } from '@/api/products';
 
 /** Un producto con la forma que devuelve la API, con valores de ejemplo que se pueden sobrescribir. */
@@ -43,4 +44,27 @@ export function makeProducts(): Product[] {
       modifiedBy: 'admin',
     }),
   ];
+}
+
+export function makeCategories(): Category[] {
+  return [
+    { code: 'BEB', name: null },
+    { code: 'LAC', name: null },
+    { code: 'SNK', name: null },
+  ];
+}
+
+/** Subcategorías por categoría: BEB y LAC tienen dos, SNK ninguna. */
+export function makeSubcategories(): Record<string, Subcategory[]> {
+  return {
+    BEB: [
+      { code: 'BEB-ENE', categoryCode: 'BEB' },
+      { code: 'BEB-JUG', categoryCode: 'BEB' },
+    ],
+    LAC: [
+      { code: 'LAC-LEC', categoryCode: 'LAC' },
+      { code: 'LAC-YOG', categoryCode: 'LAC' },
+    ],
+    SNK: [],
+  };
 }

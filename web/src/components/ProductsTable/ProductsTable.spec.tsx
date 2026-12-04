@@ -1,18 +1,36 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { Product } from '@/api/products';
 import { saveSession } from '@/auth/session-storage';
 import type { Role } from '@/auth/types';
 import { AuthProvider } from '@/components/AuthProvider';
 import { RequireAuth } from '@/components/RequireAuth';
 import { getNotifications } from '@/notifications/notification-store';
 import {
+  failure,
   jsonResponse,
   mockFetch,
+  mockRoutes,
+  ok,
+  parseRequest,
+  requestsTo,
   respondWithJson,
   sentRequest,
   type FetchMock,
+  type MockRoute,
 } from '@/testing/mock-fetch';
-import { makeProduct, makeProducts } from '@/testing/product-fixtures';
+import {
+  makeCategories,
+  makeProduct,
+  makeProducts,
+  makeSubcategories,
+} from '@/testing/product-fixtures';
 import { makeSession } from '@/testing/session-fixtures';
 import { ProductsTable } from './ProductsTable';
 
@@ -287,6 +305,266 @@ describe('ProductsTable', () => {
       expect(
         screen.queryByRole('button', { name: 'Reintentar' }),
       ).not.toBeInTheDocument();
+    });
+  });
+
+  describe('crear y editar en una modal (HU-02.3, HU-02.4, HU-04.3)', () => {
+    let products: Product[];
+
+    function renderWithRoutes(role: Role = 'admin', initial?: Product[]): void {
+      products = initial ?? makeProducts();
+      const subcategories = makeSubcategories();
+      fetchMock = mockRoutes([
+        { method: 'GET', pathname: '/products', respond: () => ok(products) },
+        {
+          method: 'GET',
+          pathname: '/categories',
+          respond: () => ok(makeCategories()),
+        },
+        ...Object.keys(subcategories).map((code): MockRoute => ({
+          method: 'GET',
+          pathname: `/categories/${code}/subcategories`,
+          respond: () => ok(subcategories[code]),
+        })),
+        {
+          method: 'POST',
+          pathname: '/products',
+          respond: (request) => {
+            const created: Product = {
+              id: 200,
+              ...(request.body as Omit<Product, 'id'>),
+            };
+            products = [...products, created];
+            return jsonResponse(201, { status: 201, data: created });
+          },
+        },
+        {
+          method: 'PUT',
+          pathname: '/products/1',
+          respond: (request) => {
+            const updated: Product = {
+              id: 1,
+              ...(request.body as Omit<Product, 'id'>),
+            };
+            products = products.map((p) => (p.id === 1 ? updated : p));
+            return ok(updated);
+          },
+        },
+      ]);
+      saveSession(makeSession(role, 'admin@prueba.local'));
+      render(
+        <AuthProvider>
+          <RequireAuth>
+            <ProductsTable />
+          </RequireAuth>
+        </AuthProvider>,
+      );
+    }
+
+    it('el admin ve "Nuevo producto" y un "Editar" por cada fila', async () => {
+      renderWithRoutes('admin');
+
+      await screen.findByRole('table');
+      expect(
+        screen.getByRole('button', { name: 'Nuevo producto' }),
+      ).toBeVisible();
+      expect(screen.getAllByRole('button', { name: /^Editar/ })).toHaveLength(
+        3,
+      );
+    });
+
+    it('el manager no tiene ni "Nuevo producto" ni "Editar": no existen en la página', async () => {
+      renderWithRoutes('manager');
+
+      await screen.findByRole('table');
+      expect(
+        screen.queryByRole('button', { name: 'Nuevo producto' }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /^Editar/ }),
+      ).not.toBeInTheDocument();
+      expect(screen.getAllByRole('link', { name: /^Ver/ })).toHaveLength(3);
+    });
+
+    it('"Editar" dice de qué producto es, para los lectores de pantalla', async () => {
+      renderWithRoutes();
+
+      await screen.findByRole('table');
+      expect(
+        screen.getByRole('button', { name: 'Editar producto 795106933306' }),
+      ).toBeVisible();
+    });
+
+    it('"Nuevo producto" abre la modal con el formulario vacío', async () => {
+      renderWithRoutes();
+      await screen.findByRole('table');
+
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: 'Nuevo producto' }));
+
+      expect(
+        await screen.findByRole('dialog', { name: 'Nuevo producto' }),
+      ).toBeVisible();
+      expect(screen.getByLabelText('UPC')).toHaveValue('');
+    });
+
+    it('"Editar" abre la modal con los datos de esa fila', async () => {
+      renderWithRoutes();
+      await screen.findByRole('table');
+
+      await userEvent
+        .setup()
+        .click(
+          screen.getByRole('button', { name: 'Editar producto 010433218194' }),
+        );
+
+      expect(
+        await screen.findByRole('dialog', { name: 'Editar producto' }),
+      ).toBeVisible();
+      expect(screen.getByLabelText('UPC')).toHaveValue('010433218194');
+    });
+
+    it('"Cancelar" cierra la modal sin enviar nada y sin recargar el listado', async () => {
+      renderWithRoutes();
+      await screen.findByRole('table');
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Nuevo producto' }));
+      await screen.findByRole('dialog');
+      await waitFor(() =>
+        expect(
+          requestsTo(fetchMock, 'GET', '/products').length,
+        ).toBeGreaterThan(1),
+      );
+      const listRequests = requestsTo(fetchMock, 'GET', '/products').length;
+
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+      expect(requestsTo(fetchMock, 'POST', '/products')).toHaveLength(0);
+      expect(requestsTo(fetchMock, 'GET', '/products')).toHaveLength(
+        listRequests,
+      );
+    });
+
+    it('crear: guarda, avisa con un toast, cierra la modal y el listado muestra el nuevo producto (HU-02.9c)', async () => {
+      renderWithRoutes();
+      await screen.findByRole('table');
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Nuevo producto' }));
+      await screen.findByRole('option', { name: 'BEB' });
+      await user.type(screen.getByLabelText('UPC'), '123456789012');
+      await user.type(
+        screen.getByLabelText('Descripción'),
+        'Producto recién creado',
+      );
+      await user.selectOptions(screen.getByLabelText('Categoría'), 'BEB');
+      await screen.findByRole('option', { name: 'BEB-ENE' });
+      await user.selectOptions(
+        screen.getByLabelText('Subcategoría'),
+        'BEB-ENE',
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Guardar' }));
+
+      expect(await screen.findByText('Producto recién creado')).toBeVisible();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(getNotifications().map((n) => n.message)).toEqual([
+        'Producto creado',
+      ]);
+      expect(bodyRows()).toHaveLength(4);
+    });
+
+    it('editar: guarda con PUT, avisa y el listado muestra el cambio', async () => {
+      renderWithRoutes();
+      await screen.findByRole('table');
+      const user = userEvent.setup();
+      await user.click(
+        screen.getByRole('button', { name: 'Editar producto 795106933306' }),
+      );
+      await screen.findByRole('option', { name: 'BEB-ENE' });
+      await user.clear(screen.getByLabelText('Descripción'));
+      await user.type(
+        screen.getByLabelText('Descripción'),
+        'Descripción editada',
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Guardar' }));
+
+      expect(await screen.findByText('Descripción editada')).toBeVisible();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(requestsTo(fetchMock, 'PUT', '/products/1')).toHaveLength(1);
+      expect(getNotifications().map((n) => n.message)).toEqual([
+        'Producto actualizado',
+      ]);
+    });
+
+    it('si el guardado falla, la modal sigue abierta con lo escrito', async () => {
+      renderWithRoutes();
+      await screen.findByRole('table');
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Nuevo producto' }));
+      await screen.findByRole('option', { name: 'BEB' });
+      await user.type(screen.getByLabelText('UPC'), '123456789012');
+      await user.selectOptions(screen.getByLabelText('Categoría'), 'BEB');
+      await screen.findByRole('option', { name: 'BEB-ENE' });
+      await user.selectOptions(
+        screen.getByLabelText('Subcategoría'),
+        'BEB-ENE',
+      );
+      fetchMock.mockImplementation((input, init) => {
+        const sent = parseRequest(input, init);
+        return Promise.resolve(
+          sent.method === 'POST'
+            ? failure(500, 'fallo inesperado')
+            : ok(products),
+        );
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Guardar' }));
+
+      await waitFor(() =>
+        expect(getNotifications().map((n) => n.message)).toContain(
+          'fallo inesperado',
+        ),
+      );
+      expect(screen.getByRole('dialog')).toBeVisible();
+      expect(screen.getByLabelText('UPC')).toHaveValue('123456789012');
+      expect(bodyRows()).toHaveLength(3);
+    });
+
+    it('con el catálogo vacío el admin puede crear el primer producto', async () => {
+      renderWithRoutes('admin', []);
+
+      expect(await screen.findByText('El catálogo está vacío')).toBeVisible();
+      expect(
+        screen.getByRole('button', { name: 'Nuevo producto' }),
+      ).toBeVisible();
+    });
+
+    it('si el listado falla, el admin sigue pudiendo crear', async () => {
+      renderWithRoutes();
+      fetchMock.mockImplementation(() =>
+        Promise.resolve(failure(500, 'fallo del listado')),
+      );
+      cleanup();
+      saveSession(makeSession('admin', 'admin@prueba.local'));
+      render(
+        <AuthProvider>
+          <RequireAuth>
+            <ProductsTable />
+          </RequireAuth>
+        </AuthProvider>,
+      );
+
+      expect(
+        await screen.findByText('No se pudieron cargar los productos'),
+      ).toBeVisible();
+      expect(
+        screen.getByRole('button', { name: 'Nuevo producto' }),
+      ).toBeVisible();
     });
   });
 

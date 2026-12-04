@@ -1,10 +1,13 @@
 'use client';
 
-import { useCallback, type JSX } from 'react';
+import { useCallback, useState, type JSX } from 'react';
 import Link from 'next/link';
 import Alert from 'react-bootstrap/Alert';
+import Button from 'react-bootstrap/Button';
 import Card from 'react-bootstrap/Card';
 import { getProduct, type Product } from '@/api/products';
+import { Can } from '@/components/Can';
+import { ProductFormModal } from '@/components/ProductFormModal';
 import { useRemoteData } from '@/hooks/useRemoteData';
 import { ROUTES } from '@/routes';
 
@@ -36,12 +39,14 @@ function fields(product: Product): Array<[label: string, value: string]> {
  * Detalle de un producto. Carga `GET /products/:id` y muestra toda su
  * información. Con un id que no existe, el mensaje de la API ya salió en un
  * toast: aquí solo se explica y se ofrece volver al listado, sin enseñar datos.
- * Quien lo use debe darle `key={id}` para que al cambiar de producto vuelva a
- * empezar desde "cargando".
+ * "Editar" (dentro de `<Can>`) abre la modal del formulario y, al guardar, el
+ * detalle se vuelve a pedir. Quien lo use debe darle `key={id}` para que al
+ * cambiar de producto vuelva a empezar desde "cargando".
  */
 export function ProductDetail({ id }: { id: string }): JSX.Element {
   const load = useCallback(() => getProduct(id), [id]);
-  const { state } = useRemoteData(load);
+  const { state, reload } = useRemoteData(load);
+  const [editing, setEditing] = useState(false);
 
   if (state.status === 'loading') {
     return <p className="text-muted">Cargando producto…</p>;
@@ -70,7 +75,23 @@ export function ProductDetail({ id }: { id: string }): JSX.Element {
           </dl>
         </Card.Body>
       </Card>
-      <BackToList />
+      <div className="d-flex gap-2">
+        <BackToList />
+        <Can action="edit">
+          <Button onClick={() => setEditing(true)}>Editar</Button>
+        </Can>
+      </div>
+
+      {editing && (
+        <ProductFormModal
+          product={state.data}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false);
+            reload();
+          }}
+        />
+      )}
     </>
   );
 }

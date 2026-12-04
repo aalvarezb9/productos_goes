@@ -24,3 +24,34 @@ export function listProducts(): Promise<Product[]> {
 export function getProduct(id: string): Promise<Product> {
   return request<Product>(`/products/${encodeURIComponent(id)}`);
 }
+
+/**
+ * Cuerpo para crear y editar un producto. El token de la sesión no se incluye:
+ * el cliente HTTP lo añade en el campo `token`.
+ */
+export interface ProductInput {
+  upcCode: string;
+  upcDescription: string | null;
+  categoryCode: string;
+  subCategoryCode: string;
+  dateAdded: string;
+  addedBy: string;
+  updatedDate: string;
+  modifiedBy: string;
+}
+
+/** `POST /products`. */
+export function createProduct(input: ProductInput): Promise<Product> {
+  return request<Product>('/products', { method: 'POST', body: { ...input } });
+}
+
+/** `PUT /products/:id`: editar es un reemplazo completo, no una modificación parcial. */
+export function updateProduct(
+  id: number,
+  input: ProductInput,
+): Promise<Product> {
+  return request<Product>(`/products/${id}`, {
+    method: 'PUT',
+    body: { ...input },
+  });
+}

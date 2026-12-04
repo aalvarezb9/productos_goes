@@ -5,7 +5,7 @@ Base del desarrollo guiado por especificaciones (SDD) para `web/`: cada criterio
 ## Convenciones
 
 - Formato **Dado / Cuando / Entonces**. Los identificadores `HU-xx.n` coinciden con el numeral del PDF; `HU-xx.nb`, `HU-xx.nc`… son criterios que añade el diseño. Los transversales se llaman `T1`, `T2` y `T3`.
-- Rutas: `/login`, `/products`, `/products/new`, `/products/:id` y `/products/:id/edit`. La raíz `/` lleva a `/products` si hay sesión y a `/login` si no.
+- Rutas: `/login`, `/products` y `/products/:id`. Crear y editar no tienen ruta propia: son una **modal** que se abre desde el listado ("Nuevo producto", "Editar") y desde el detalle ("Editar"). La raíz `/` lleva a `/products` si hay sesión y a `/login` si no.
 - SPA: todas las páginas son Client Components; el token vive en `localStorage`.
 - Peticiones: `X-Jwt-Secret` en todas, incluido el login; `Authorization: Bearer` en las lecturas y en el borrado (es un `GET`, sin body); el token **en el body** (campo `token`) al crear y editar. El Front tolera respuestas `{ status, data }` y respuestas directas.
 - Fechas en pantalla: UTC ISO 8601 sin milisegundos, tal como las devuelve la API (`2026-01-15T14:30:00Z`).

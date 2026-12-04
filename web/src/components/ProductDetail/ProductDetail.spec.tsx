@@ -1,4 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { Product } from '@/api/products';
 import { saveSession } from '@/auth/session-storage';
 import type { Role } from '@/auth/types';
 import { AuthProvider } from '@/components/AuthProvider';
@@ -7,11 +9,19 @@ import { getNotifications } from '@/notifications/notification-store';
 import {
   jsonResponse,
   mockFetch,
+  mockRoutes,
+  ok,
+  requestsTo,
   respondWithJson,
   sentRequest,
   type FetchMock,
+  type MockRoute,
 } from '@/testing/mock-fetch';
-import { makeProduct } from '@/testing/product-fixtures';
+import {
+  makeCategories,
+  makeProduct,
+  makeSubcategories,
+} from '@/testing/product-fixtures';
 import { makeSession } from '@/testing/session-fixtures';
 import { ProductDetail } from './ProductDetail';
 
@@ -221,6 +231,113 @@ describe('ProductDetail', () => {
       expect(getNotifications().map((n) => n.message)).toEqual([
         'No se pudo conectar con el servidor',
       ]);
+    });
+  });
+
+  describe('editar en una modal', () => {
+    let current: Product;
+
+    function renderWithRoutes(role: Role = 'admin'): void {
+      current = makeProduct();
+      const subcategories = makeSubcategories();
+      fetchMock = mockRoutes([
+        { method: 'GET', pathname: '/products/1', respond: () => ok(current) },
+        { method: 'GET', pathname: '/products', respond: () => ok([current]) },
+        {
+          method: 'GET',
+          pathname: '/categories',
+          respond: () => ok(makeCategories()),
+        },
+        ...Object.keys(subcategories).map((code): MockRoute => ({
+          method: 'GET',
+          pathname: `/categories/${code}/subcategories`,
+          respond: () => ok(subcategories[code]),
+        })),
+        {
+          method: 'PUT',
+          pathname: '/products/1',
+          respond: (request) => {
+            current = { id: 1, ...(request.body as Omit<Product, 'id'>) };
+            return ok(current);
+          },
+        },
+      ]);
+      saveSession(makeSession(role, 'admin@prueba.local'));
+      render(
+        <AuthProvider>
+          <RequireAuth>
+            <ProductDetail id="1" />
+          </RequireAuth>
+        </AuthProvider>,
+      );
+    }
+
+    it('el admin ve el botón "Editar"', async () => {
+      renderWithRoutes('admin');
+
+      expect(
+        await screen.findByRole('button', { name: 'Editar' }),
+      ).toBeVisible();
+    });
+
+    it('el manager no lo tiene: no existe en la página (HU-04.3b)', async () => {
+      renderWithRoutes('manager');
+
+      await screen.findByText('UPC', { selector: 'dt' });
+      expect(
+        screen.queryByRole('button', { name: 'Editar' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('abre la modal con los datos del producto', async () => {
+      renderWithRoutes();
+
+      await userEvent
+        .setup()
+        .click(await screen.findByRole('button', { name: 'Editar' }));
+
+      expect(
+        await screen.findByRole('dialog', { name: 'Editar producto' }),
+      ).toBeVisible();
+      expect(screen.getByLabelText('UPC')).toHaveValue('795106933306');
+    });
+
+    it('al guardar, cierra la modal, avisa y el detalle muestra el cambio sin recargar la página', async () => {
+      renderWithRoutes();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: 'Editar' }));
+      await screen.findByRole('option', { name: 'BEB-ENE' });
+      await user.clear(screen.getByLabelText('Descripción'));
+      await user.type(
+        screen.getByLabelText('Descripción'),
+        'Descripción editada',
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Guardar' }));
+
+      await waitFor(() =>
+        expect(valueOf('Descripción')).toBe('Descripción editada'),
+      );
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(getNotifications().map((n) => n.message)).toEqual([
+        'Producto actualizado',
+      ]);
+      expect(requestsTo(fetchMock, 'GET', '/products/1')).toHaveLength(2);
+    });
+
+    it('"Cancelar" cierra la modal y deja el detalle como estaba', async () => {
+      renderWithRoutes();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: 'Editar' }));
+      await screen.findByRole('dialog');
+
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+      expect(requestsTo(fetchMock, 'PUT', '/products/1')).toHaveLength(0);
+      expect(requestsTo(fetchMock, 'GET', '/products/1')).toHaveLength(1);
     });
   });
 

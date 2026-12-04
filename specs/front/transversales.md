@@ -26,7 +26,7 @@ Los tres los pidió el autor y se aplican a todas las pantallas. Se resuelven en
 
 **T2.2** Dado un usuario sin permiso para una acción, cuando se muestra una pantalla, entonces el botón, el enlace o la columna de esa acción **no existe en la página**: se oculta, no se deshabilita ni se oculta solo con estilos.
 
-**T2.3** Dado un usuario sin permiso para una acción, cuando entra a mano a la ruta de esa acción (por ejemplo `/products/new` o una edición), entonces se le redirige al listado.
+**T2.3** Dado un usuario sin permiso para una acción, entonces no puede llegar a ella: crear y editar son una modal sin ruta propia, y el botón que la abre no existe para él (T2.2). Si una pantalla exigiera una acción (`AuthenticatedPage action`), quien no la tiene iría al listado.
 
 **T2.4** Dado un usuario sin sesión, cuando entra a una pantalla protegida, entonces se le redirige a `/login`.
 
