@@ -2,6 +2,7 @@
 // toHaveAccessibleName, toBeDisabled…) a todas las pruebas.
 import '@testing-library/jest-dom';
 import { resetRequestTracker } from '@/api/request-tracker';
+import { resetNotifications } from '@/notifications/notification-store';
 
 beforeEach(() => {
   // jsdom no trae `fetch`. Hasta que una prueba lo simule, cualquier llamada
@@ -16,7 +17,9 @@ afterEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
 
-  // El contador de peticiones es global: una petición que una prueba deje sin
-  // terminar mantendría activo el indicador de carga en todas las siguientes.
+  // El contador de peticiones y las notificaciones son globales: una petición
+  // sin terminar o un toast sin cerrar de una prueba aparecerían en todas las
+  // siguientes.
   resetRequestTracker();
+  resetNotifications();
 });

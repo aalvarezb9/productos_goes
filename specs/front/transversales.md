@@ -50,8 +50,8 @@ Los tres los pidió el autor y se aplican a todas las pantallas. Se resuelven en
 
 **T3.6** Dado un formulario con campos inválidos, cuando se intenta enviar, entonces se muestra un toast "Revisa los campos marcados", y además cada campo inválido muestra su error junto a él.
 
-**T3.7** Dado un toast, entonces se puede cerrar con un botón; las confirmaciones se cierran solas a los 4 segundos y los errores a los 8; hay como máximo 4 visibles; un mensaje idéntico a uno ya visible no se duplica.
+**T3.7** Dado un toast, entonces se puede cerrar con un botón; todos se cierran solos a los 4 segundos, errores incluidos; hay como máximo 4 visibles; un mensaje idéntico a uno ya visible no se duplica.
 
-**T3.8** Dado un toast, entonces es accesible: `role="alert"`, con `aria-live` asertivo para los errores y cortés para el resto.
+**T3.8** Dado un toast, entonces es accesible: `role="alert"`, con `aria-live` asertivo para los errores y cortés para el resto, y un botón de cierre con nombre accesible "Cerrar".
 
 **T3.9** Dada cualquier función de la API, cuando responde con un 4xx, un 5xx o falla la red, entonces se muestra un toast. Nadie usa `alert(...)` (lo impide ESLint).

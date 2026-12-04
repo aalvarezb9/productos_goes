@@ -1,4 +1,5 @@
 import { getPendingCount, track } from '@/api/request-tracker';
+import { getNotifications, notify } from '@/notifications/notification-store';
 
 describe('entorno de pruebas (jest.setup.ts)', () => {
   describe('fetch', () => {
@@ -44,6 +45,18 @@ describe('entorno de pruebas (jest.setup.ts)', () => {
 
     it('la prueba siguiente empieza sin peticiones en curso', () => {
       expect(getPendingCount()).toBe(0);
+    });
+  });
+
+  describe('notificaciones', () => {
+    it('una prueba puede dejar un toast visible', () => {
+      notify.error('Se quedó sin cerrar');
+
+      expect(getNotifications()).toHaveLength(1);
+    });
+
+    it('la prueba siguiente empieza sin toasts', () => {
+      expect(getNotifications()).toEqual([]);
     });
   });
 

@@ -1,5 +1,6 @@
 import { isValidElement, type ReactNode } from 'react';
 import { GlobalSpinner } from '@/components/GlobalSpinner';
+import { ToastHost } from '@/components/ToastHost';
 import RootLayout, { metadata } from './layout';
 
 /** Cuenta cuántas veces aparece un componente en el árbol que devuelve el layout. */
@@ -30,6 +31,12 @@ describe('RootLayout', () => {
     const tree = RootLayout({ children: <p>contenido</p> });
 
     expect(countElements(tree, GlobalSpinner)).toBe(1);
+  });
+
+  it('monta el contenedor de toasts una sola vez, para que cualquier pantalla pueda avisar', () => {
+    const tree = RootLayout({ children: <p>contenido</p> });
+
+    expect(countElements(tree, ToastHost)).toBe(1);
   });
 
   it('deja pasar el contenido de la página', () => {
