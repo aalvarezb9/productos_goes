@@ -1,4 +1,5 @@
 import { formatUtcDate } from '../../common/utils/format-utc-date';
+import { buildUtcDate, parseUtcDate } from '../../common/utils/parse-utc-date';
 import {
   ClassifiedRow,
   Normalization,
@@ -20,7 +21,6 @@ const EXPECTED_HEADER = [
 ];
 const EXPECTED_COLUMNS = EXPECTED_HEADER.length;
 const UPC_LENGTH = 12;
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})Z$/;
 const SLASH_DATE = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})$/;
 
 /** Fila que pasó las validaciones propias; falta cruzarla con las demás. */
@@ -41,35 +41,20 @@ function reject(record: CsvRecord, reason: string): RejectedRow {
   return { kind: 'rejected', line: record.line, rawLine: record.raw, reason };
 }
 
-/** Construye una fecha UTC y comprueba que los componentes no se desborden. */
-function utcDate(parts: number[]): Date | null {
-  const [year, month, day, hour, minute, second = 0] = parts;
-  const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
-  const matches =
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day &&
-    date.getUTCHours() === hour &&
-    date.getUTCMinutes() === minute &&
-    date.getUTCSeconds() === second;
-  return matches ? date : null;
-}
-
 interface ParsedDate {
   date: Date;
   normalized: boolean;
 }
 
 function parseDate(value: string): ParsedDate | null {
-  const iso = ISO_DATE.exec(value);
+  const iso = parseUtcDate(value);
   if (iso) {
-    const date = utcDate(iso.slice(1).map(Number));
-    return date ? { date, normalized: false } : null;
+    return { date: iso, normalized: false };
   }
   const slash = SLASH_DATE.exec(value);
   if (slash) {
     const [day, month, year, hour, minute] = slash.slice(1).map(Number);
-    const date = utcDate([year, month, day, hour, minute]);
+    const date = buildUtcDate([year, month, day, hour, minute]);
     return date ? { date, normalized: true } : null;
   }
   return null;

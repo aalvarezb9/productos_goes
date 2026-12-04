@@ -13,4 +13,13 @@ export class UsersRepository {
   findByUsername(username: string): Promise<User | null> {
     return this.users.findOneBy({ username });
   }
+
+  /** Búsqueda por la llave primaria; solo trae el nombre de usuario. */
+  async findUsernameById(id: number): Promise<string | null> {
+    const user = await this.users.findOne({
+      select: { username: true },
+      where: { id },
+    });
+    return user?.username ?? null;
+  }
 }

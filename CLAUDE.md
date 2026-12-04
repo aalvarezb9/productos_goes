@@ -148,6 +148,7 @@ Criterio: cada acceso por clave debe ser O(1) (o O(log n) cuando solo un índice
 
 - Antes de implementar, escribir el caso de uso y su test a partir de los criterios de aceptación de HU-01 a HU-04 y HU-E1 a HU-E3. El código se adapta al test, no al revés.
 - Orden de trabajo: especificación → test que falla → implementación mínima → refactor → commit.
+- Un spec por clase: los casos de uso de una acción nueva (crear, editar, eliminar…) se añaden al spec que ya existe del servicio, del controlador o de la prueba con base real, no a un archivo nuevo por acción (`products-write.*` fue un error). Los DTOs con reglas propias tienen su spec, uno por DTO.
 - Mantener las especificaciones en `specs/` (un archivo por historia) con los criterios Dado / Cuando / Entonces.
 
 ## Commits y documentación
