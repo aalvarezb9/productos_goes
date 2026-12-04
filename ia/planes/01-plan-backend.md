@@ -195,7 +195,4 @@ Cada tarea indica primero los tests (SDD) y luego la implementación. Toda tarea
 3. Reinicio automático: `restart: unless-stopped` en Docker (parte posterior del plan), más los handlers de proceso del backend.
 4. Todo modelo de datos tipado, con interfaces base reutilizadas por las entidades.
 5. `GET /auth/login` queda fuera de la envoltura y devuelve `{ accessToken }` directo.
-
-## Puntos a confirmar
-
-1. Con la envoltura, `GET /products` devuelve `{ status, data: [...] }` y no un arreglo directo (el login ya queda excluido).
+6. `GET /products` devuelve `{ status, data: [...] }`; la UI tolera la respuesta envuelta.
