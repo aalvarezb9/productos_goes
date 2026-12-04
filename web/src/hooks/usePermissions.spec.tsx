@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { AuthProvider } from '@/auth/AuthProvider';
+import { AuthProvider } from '@/components/AuthProvider';
 import { saveSession } from '@/auth/session-storage';
 import type { Action, Role } from '@/auth/types';
 import { makeSession } from '@/testing/session-fixtures';

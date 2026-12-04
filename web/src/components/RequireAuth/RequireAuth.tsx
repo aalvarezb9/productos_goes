@@ -2,11 +2,11 @@
 
 import { useEffect, type JSX, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import Spinner from 'react-bootstrap/Spinner';
 import { can } from '@/auth/permissions';
 import type { Action } from '@/auth/types';
 import { useAuth } from '@/hooks/useAuth';
 import { ROUTES } from '@/routes';
+import { SessionLoading } from '@/components/SessionLoading';
 
 /**
  * Guarda de ruta en el cliente. Sin sesión lleva a `/login`; con sesión pero
@@ -36,13 +36,7 @@ export function RequireAuth({
   }, [status, allowed, router]);
 
   if (status === 'loading') {
-    return (
-      <div className="d-flex justify-content-center py-5">
-        <Spinner animation="border" role="status" variant="primary">
-          <span className="visually-hidden">Cargando sesión…</span>
-        </Spinner>
-      </div>
-    );
+    return <SessionLoading />;
   }
 
   return allowed ? <>{children}</> : null;

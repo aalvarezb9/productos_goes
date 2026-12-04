@@ -55,24 +55,10 @@ describe('cliente HTTP', () => {
       );
     });
 
-    it('la dirección sale de NEXT_PUBLIC_API_URL', async () => {
+    it('la dirección sale de environment', async () => {
       await request('/products/7');
 
       expect(sentRequest(fetchMock).url).toBe('http://api.test/products/7');
-    });
-
-    it('sin NEXT_PUBLIC_API_URL usa la API local del puerto 3000', async () => {
-      const previous = process.env.NEXT_PUBLIC_API_URL;
-      delete process.env.NEXT_PUBLIC_API_URL;
-      try {
-        await request('/products');
-
-        expect(sentRequest(fetchMock).url).toBe(
-          'http://localhost:3000/products',
-        );
-      } finally {
-        process.env.NEXT_PUBLIC_API_URL = previous;
-      }
     });
 
     it('codifica los parámetros de la consulta', async () => {
@@ -545,23 +531,6 @@ describe('cliente HTTP', () => {
       releases[1](jsonResponse(200, { status: 200, data: [] }));
       await second;
       expect(getPendingCount()).toBe(0);
-    });
-  });
-
-  describe('configuración incorrecta', () => {
-    it('sin NEXT_PUBLIC_JWT_SECRET falla con un mensaje claro y no llama a la API', async () => {
-      const previous = process.env.NEXT_PUBLIC_JWT_SECRET;
-      delete process.env.NEXT_PUBLIC_JWT_SECRET;
-      try {
-        await expect(request('/products')).rejects.toThrow(
-          'NEXT_PUBLIC_JWT_SECRET no está configurada',
-        );
-
-        expect(fetchMock).not.toHaveBeenCalled();
-        expect(getPendingCount()).toBe(0);
-      } finally {
-        process.env.NEXT_PUBLIC_JWT_SECRET = previous;
-      }
     });
   });
 });

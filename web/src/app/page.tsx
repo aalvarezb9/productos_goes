@@ -1,14 +1,23 @@
 'use client';
 
-import type { JSX } from 'react';
-import Container from 'react-bootstrap/Container';
+import { useEffect, type JSX } from 'react';
+import { useRouter } from 'next/navigation';
+import { SessionLoading } from '@/components/SessionLoading';
+import { useAuth } from '@/hooks/useAuth';
+import { ROUTES } from '@/routes';
 
-/** Página provisional: la sustituye la redirección de la raíz cuando exista la sesión (F7). */
+/** La raíz no tiene contenido propio: lleva al listado si hay sesión y al login si no. */
 export default function HomePage(): JSX.Element {
-  return (
-    <Container className="py-5">
-      <h1 className="h3">Catálogo de Productos UPC</h1>
-      <p className="text-muted mb-0">Front en construcción.</p>
-    </Container>
-  );
+  const { status } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (status === 'authenticated') {
+      router.replace(ROUTES.products);
+    } else if (status === 'anonymous') {
+      router.replace(ROUTES.login);
+    }
+  }, [status, router]);
+
+  return <SessionLoading />;
 }

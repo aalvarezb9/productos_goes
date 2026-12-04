@@ -20,6 +20,7 @@ Prueba técnica "Catálogo de Productos UPC". Fuente de verdad: `PruebaTecnica_P
 - Frontend: Next.js (App Router) + TypeScript. Todo en Client Components (`'use client'`): el token vive en `localStorage`, por lo que no hay SSR/SSG de datos. Configurar `output: 'standalone'`.
 - Dependencias de Nest: todas las `@nestjs/*` en la línea 11 (CommonJS). `pnpm add` instala por defecto la última, que puede ser la 12, solo ESM y no compatible con Jest ni con Nest 11 (pasó con `@nestjs/config`, `@nestjs/swagger` y `@nestjs/cli`); fijar siempre la versión mayor, por ejemplo `pnpm add @nestjs/config@^4`, y comprobar con `pnpm test`. `typeorm` en la línea 0.3.
 - Gestor de paquetes: pnpm. Node 22 LTS (`.nvmrc` con `22` y `engines` en cada `package.json`).
+- Front: cada componente vive en su propia carpeta, `web/src/components/Nombre/`, con `Nombre.tsx`, su `Nombre.spec.tsx` y un `index.ts` que lo re-exporta, de modo que se importa como `@/components/Nombre`. Un componente nuevo nace así, nunca como un archivo suelto en `components/`. La lógica sin interfaz (sesión, permisos, JWT) va en `auth/`, `api/`, `notifications/` o `hooks/`, no en `components/`.
 - Front: toda petición al backend pasa por el cliente HTTP único (`web/src/api/client.ts`), que alimenta un contador de peticiones en curso; el componente `GlobalSpinner`, montado en el `layout`, lo muestra mientras haya alguna pendiente (con éxito, con error o con fallo de red). Está prohibido llamar a `fetch` fuera del cliente (lo aplica ESLint), de modo que ninguna petición, presente o futura, se queda sin indicador.
 - Front: todo botón, enlace o columna al que el usuario no tiene permiso se oculta (no se deshabilita). Va envuelto en `<Can action="...">`, que consulta la tabla de permisos por rol (`Map<Role, Set<Action>>`, O(1)); las rutas restringidas usan `RequireAuth` con la acción requerida. Es solo experiencia de usuario: la API impone los permisos (403).
 - Front: todo error o mensaje se muestra en un toast (react-bootstrap), a través del almacén de notificaciones (`web/src/notifications/`), que alimenta un único `ToastHost` montado en el `layout`. El cliente HTTP notifica por sí solo todo error de la API (con el `detail` técnico si existe) y todo fallo de red; las confirmaciones y los errores inesperados del navegador también salen en un toast. Los errores de un campo concreto del formulario se muestran además junto al campo. Está prohibido `alert(...)` (lo aplica ESLint).
@@ -64,7 +65,7 @@ Prueba técnica "Catálogo de Productos UPC". Fuente de verdad: `PruebaTecnica_P
 ## Autenticación y roles (HU-03, HU-04)
 
 - `GET /auth/login?username=@username&password=@password` devuelve `{ accessToken }`: JWT HS256 que incluye el rol y NO expira (sin `expiresIn`; no copiar `JWT_EXPIRES_IN` del `.env.example`).
-- El Front envía el `JWT_SECRET` en el header `X-Jwt-Secret` en TODAS las peticiones, incluido el login. La API firma y valida con el secreto recibido en el request. El secreto vive en el Front (`NEXT_PUBLIC_JWT_SECRET`).
+- El Front envía el `JWT_SECRET` en el header `X-Jwt-Secret` en TODAS las peticiones, incluido el login. La API firma y valida con el secreto recibido en el request. El secreto vive en el Front, en `web/src/config/environment.ts` (debe coincidir con `JWT_SECRET` de la API).
 - Sin Passport: un `JwtAuthGuard` propio (global) lee el secreto del header `X-Jwt-Secret` de cada request, toma el token de `Authorization: Bearer` (GET) o de `body.token` (POST, PUT/PATCH), lo verifica con `jsonwebtoken` (HS256) y deja `{ sub, role }` en `request.user`. El login firma con `jsonwebtoken` y el secreto recibido, no con `@nestjs/jwt`, que está pensado para un secreto fijo del módulo.
 - `RolesGuard` con decorador `@Roles()`. admin: consultar, crear, editar, eliminar. manager: solo GET.
 - Respuestas: 401 sin token o token inválido; 401 en login distinguiendo "usuario no existe" de "contraseña incorrecta"; 403 si un manager intenta crear, editar o eliminar; 404 id inexistente; 400 validación; 409 `UpcCode` duplicado.
@@ -107,7 +108,7 @@ El borrado es un GET porque se usa desde un enlace de la tabla.
 
 - `docker-compose.yml` parte del entregado (`db` postgres:16-alpine, `adminer` en profile `tools`) y añade `api` y `web`. Cada servicio con `healthcheck`; `depends_on` con `condition: service_healthy` (db → api → web). `restart: unless-stopped`.
 - Dentro de la red de Docker la API usa el host `db` en `DATABASE_URL`; el `.env` local usa `localhost`.
-- Las `NEXT_PUBLIC_*` son de build: pasarlas como `build args` al Dockerfile de `web/`. `NEXT_PUBLIC_API_URL` apunta a `http://localhost:3000` (lo llama el navegador).
+- La configuración del Front (`apiUrl` y `jwtSecret`) está escrita en `web/src/config/environment.ts`, no en un `.env`: el Dockerfile de `web/` no necesita build args. `apiUrl` apunta a `http://localhost:3000` (lo llama el navegador).
 - El CSV se monta de solo lectura en `/data`. `migration:run` se ejecuta antes de arrancar la API (nunca `synchronize`); la carga es un paso explícito y documentado (`docker compose exec api ...`).
 - Cada app lleva `.dockerignore` (`node_modules`, `dist`, `.next`, `.env`).
 

@@ -51,7 +51,7 @@ Aprendizaje del backend: `pnpm add` instala la última versión, que no siempre 
 
 ```
 web/
-├── next.config.ts            # output: 'standalone'; carga el .env de la raíz con @next/env
+├── next.config.ts            # output: 'standalone'
 ├── eslint.config.mjs, .prettierrc, tsconfig.json, jest.config.mjs, jest.environment.mjs, jest.setup.ts
 └── src/
     ├── app/                  # App Router; todas las páginas son Client Components
@@ -62,17 +62,23 @@ web/
     │       ├── page.tsx      # tabla
     │       ├── new/page.tsx
     │       └── [id]/page.tsx # detalle (y [id]/edit/page.tsx)
-    ├── api/                  # client.ts (fetch único), request-tracker.ts, errors.ts, products.ts, catalog.ts, auth.ts, types.ts
+    ├── api/                  # client.ts (fetch único), request-tracker.ts, errors.ts, auth.ts, types.ts; products.ts y catalog.ts llegan con su pantalla
+    ├── config/               # environment.ts: objeto con apiUrl y jwtSecret escritos dentro
     ├── notifications/        # notification-store.ts
-    ├── auth/                 # session-storage.ts, jwt.ts, permissions.ts, AuthProvider.tsx, RequireAuth.tsx, Can.tsx
-    ├── hooks/                # useProducts, useCategories, useSubcategories
-    └── components/           # AppNavbar, GlobalSpinner, ToastHost, ProductsTable, ProductForm, DeleteProductModal…
+    ├── auth/                 # lógica sin interfaz: types, auth-context, session-storage, jwt, permissions
+    ├── hooks/                # useAuth, usePermissions, useIsLoading, useNotifications…
+    ├── components/           # cada componente en su carpeta: Nombre/Nombre.tsx, Nombre.spec.tsx e index.ts
+    │   ├── AuthProvider/  AppNavbar/  Can/  GlobalSpinner/  LoginForm/
+    │   ├── RedirectIfAuthenticated/  RequireAuth/  SessionLoading/  ToastHost/
+    │   └── …                 # ProductsTable, ProductForm, DeleteProductModal, etc., con la misma forma
+    ├── testing/              # ayudantes de las pruebas (fetch simulado, router simulado, sesiones de ejemplo)
+    └── routes.ts
 ```
 
 ## Convenciones transversales
 
 ### Cliente HTTP único (`src/api/client.ts`)
-- Base `NEXT_PUBLIC_API_URL`; secreto `NEXT_PUBLIC_JWT_SECRET`, que se envía en `X-Jwt-Secret` en **todas** las peticiones, incluido el login.
+- Base `environment.apiUrl`; secreto `environment.jwtSecret`, que se envía en `X-Jwt-Secret` en **todas** las peticiones, incluido el login. Los dos valores están escritos en `src/config/environment.ts` (un objeto con su interfaz), no en un `.env`; ESLint prohíbe `process.env` en el Front.
 - Lecturas (`GET`): el token va en `Authorization: Bearer`. Eliminar es también un `GET` (`/products/:id/delete`), con `Authorization`.
 - Escrituras (`POST`, `PUT`, `PATCH`): el token va en el body, en el campo `token`, como pide el PDF.
 - **Respuestas tolerantes**: `request<T>(path, { method, query, body, auth })` devuelve el contenido de `data` cuando viene la envoltura `{ status, data }` (objeto, arreglo o `null`) y el cuerpo tal cual cuando no la hay, así que el login (`{ accessToken }`, con `auth: false`) y el resto pasan por el mismo cliente. Los parámetros de la URL se codifican con `URLSearchParams`.
@@ -145,7 +151,7 @@ La regla se resuelve en un solo sitio, para que ninguna pantalla tenga que acord
 | # | Tarea | Tests / verificación | Commit propuesto |
 |---|---|---|---|
 | F0 | Especificaciones del Front en `specs/front/`, una por historia, con los criterios Dado / Cuando / Entonces de la tabla de alcance | Revisión manual | `docs(specs): agregar especificaciones del Front` |
-| F1 | Esqueleto de Next.js en `web/` con pnpm, TypeScript estricto, `output: 'standalone'`, puerto 3001, `engines`, ESLint con las reglas del backend (sin `any`, tipos de retorno) y react-bootstrap; las variables `NEXT_PUBLIC_*` entran en el `.env` de la raíz y `next.config.ts` lo carga | `pnpm build`, `pnpm lint` y `pnpm typecheck` pasan; la página raíz carga con los estilos de Bootstrap | `chore(web): crear esqueleto de Next.js con react-bootstrap` |
+| F1 | Esqueleto de Next.js en `web/` con pnpm, TypeScript estricto, `output: 'standalone'`, puerto 3001, `engines`, ESLint con las reglas del backend (sin `any`, tipos de retorno) y react-bootstrap; la configuración del Front va escrita en `src/config/environment.ts` (en F1 se había puesto en el `.env` de la raíz y se cambió en F7, ver decisión 73) | `pnpm build`, `pnpm lint` y `pnpm typecheck` pasan; la página raíz carga con los estilos de Bootstrap | `chore(web): crear esqueleto de Next.js con react-bootstrap` |
 | F2 | Jest con `next/jest`, un entorno de pruebas propio que expone `Response`, `Request` y `Headers` (jsdom no los trae), Testing Library y `jest-dom` 6; `fetch` protegido por defecto y `localStorage` limpio entre pruebas | Una prueba de humo sobre un componente; el entorno: una prueba que no simula `fetch` falla con un mensaje claro, una simulación no pasa a la siguiente prueba y `localStorage` llega vacío a cada una; `pnpm test`, `lint`, `typecheck` y `build` en verde | `chore(web): configurar Jest y Testing Library` |
 | F3 | Indicador de carga global: `request-tracker`, `useIsLoading` y `GlobalSpinner` montado en el `layout` | El contador sube y baja con peticiones simultáneas, baja ante un error y nunca es negativo; el spinner no se muestra con el contador en 0, aparece con `role="status"` y su texto accesible cuando hay peticiones en curso y desaparece al terminar la última | `feat(web): agregar indicador de carga global` |
 | F4 | Notificaciones: almacén, `useNotifications` y `ToastHost` montado en el `layout`, con los avisos de errores inesperados del navegador | Se añade y se cierra una notificación; el máximo de 4 visibles; un mensaje idéntico no se duplica; auto-cierre a los 4 s para todos con reloj simulado; variantes y `role="alert"`; el detalle técnico en el desplegable; `error` y `unhandledrejection` muestran el aviso genérico | `feat(web): agregar notificaciones con toasts` |

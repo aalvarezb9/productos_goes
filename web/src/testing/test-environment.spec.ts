@@ -1,4 +1,5 @@
 import { configureClient, request } from '@/api/client';
+import { environment } from '@/config/environment';
 import { getPendingCount, track } from '@/api/request-tracker';
 import { mockFetch, respondWithJson, sentRequest } from './mock-fetch';
 import { getNotifications, notify } from '@/notifications/notification-store';
@@ -66,9 +67,11 @@ describe('entorno de pruebas (jest.setup.ts)', () => {
       expect(sentRequest(fetchMock).headers.has('Authorization')).toBe(false);
     });
 
-    it('las variables públicas de la API están definidas', () => {
-      expect(process.env.NEXT_PUBLIC_API_URL).toBe('http://api.test');
-      expect(process.env.NEXT_PUBLIC_JWT_SECRET).toBe('test-secret');
+    it('environment usa los valores de prueba, no la configuración real del Front', () => {
+      expect(environment).toEqual({
+        apiUrl: 'http://api.test',
+        jwtSecret: 'test-secret',
+      });
     });
   });
 

@@ -68,6 +68,23 @@ export default defineConfig([
       ],
     },
   },
+  {
+    // La configuración del Front vive en `src/config/environment.ts`, con sus
+    // valores escritos dentro: nada se lee de `process.env` ni de un `.env`.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.spec.{ts,tsx}', 'src/testing/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "MemberExpression[object.name='process'][property.name='env']",
+          message:
+            'La configuración del Front va en `environment` (src/config/environment.ts), con sus valores dentro; no se lee de process.env.',
+        },
+      ],
+    },
+  },
   globalIgnores([
     '.next/**',
     'out/**',

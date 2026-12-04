@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { AuthProvider } from '@/auth/AuthProvider';
+import { AuthProvider } from '@/components/AuthProvider';
 import { AuthContext, type AuthContextValue } from '@/auth/auth-context';
 import { saveSession } from '@/auth/session-storage';
 import type { Action } from '@/auth/types';

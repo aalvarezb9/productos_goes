@@ -1,5 +1,5 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
-import { AuthProvider } from '@/auth/AuthProvider';
+import { AuthProvider } from '@/components/AuthProvider';
 import { GlobalSpinner } from '@/components/GlobalSpinner';
 import { ToastHost } from '@/components/ToastHost';
 import RootLayout, { metadata } from './layout';

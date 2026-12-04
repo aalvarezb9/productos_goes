@@ -4,12 +4,12 @@
  * presente ni futura, puede quedarse sin indicador de carga ni sin toast de
  * error.
  */
+import { environment } from '@/config/environment';
 import { notify } from '@/notifications/notification-store';
 import { ApiError } from './errors';
 import { track } from './request-tracker';
 import type { ApiFailure, ApiSuccess } from './types';
 
-const DEFAULT_API_URL = 'http://localhost:3000';
 const NETWORK_ERROR_MESSAGE = 'No se pudo conectar con el servidor';
 const INVALID_RESPONSE_MESSAGE = 'La respuesta del servidor no es válida';
 
@@ -49,20 +49,8 @@ export function resetClient(): void {
   hooks = DEFAULT_HOOKS;
 }
 
-function apiUrl(): string {
-  return process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_URL;
-}
-
-function jwtSecret(): string {
-  const secret = process.env.NEXT_PUBLIC_JWT_SECRET;
-  if (!secret) {
-    throw new Error('NEXT_PUBLIC_JWT_SECRET no está configurada');
-  }
-  return secret;
-}
-
 function buildUrl(path: string, query: RequestOptions['query']): string {
-  const url = `${apiUrl()}${path}`;
+  const url = `${environment.apiUrl}${path}`;
   if (!query) {
     return url;
   }
@@ -74,7 +62,7 @@ function buildInit(options: RequestOptions): RequestInit {
   const token = auth ? hooks.getToken() : null;
   const headers: Record<string, string> = {
     Accept: 'application/json',
-    'X-Jwt-Secret': jwtSecret(),
+    'X-Jwt-Secret': environment.jwtSecret,
   };
 
   if (method === 'GET') {

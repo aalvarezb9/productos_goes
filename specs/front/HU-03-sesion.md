@@ -46,7 +46,7 @@ Criterios de Front de [HU-03](../HU-03-autenticacion.md): pantalla de login, ses
 ## Definición de terminado
 
 - Pantalla de login y cierre de sesión funcionando.
-- El `JWT_SECRET` vive en la configuración del Front (`NEXT_PUBLIC_JWT_SECRET`).
+- El secreto vive en la configuración del Front (`web/src/config/environment.ts`), con el mismo valor que el `JWT_SECRET` de la API.
 - Sin ninguna llamada a `fetch` fuera del cliente HTTP.
 
 ## Pruebas asociadas

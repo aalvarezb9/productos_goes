@@ -11,8 +11,8 @@ import {
 import { routerMock } from '@/testing/mock-next-navigation';
 import { makeJwt, makeSession } from '@/testing/session-fixtures';
 import { AuthProvider } from './AuthProvider';
-import type { AuthContextValue, SignInCredentials } from './auth-context';
-import { SESSION_STORAGE_KEY, saveSession } from './session-storage';
+import type { AuthContextValue, SignInCredentials } from '@/auth/auth-context';
+import { SESSION_STORAGE_KEY, saveSession } from '@/auth/session-storage';
 
 let auth!: AuthContextValue;
 let statuses: string[] = [];

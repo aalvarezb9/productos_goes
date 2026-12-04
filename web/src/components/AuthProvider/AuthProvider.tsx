@@ -18,10 +18,10 @@ import {
   type AuthContextValue,
   type AuthStatus,
   type SignInCredentials,
-} from './auth-context';
-import { roleFromToken } from './jwt';
-import { clearSession, loadSession, saveSession } from './session-storage';
-import type { Session } from './types';
+} from '@/auth/auth-context';
+import { roleFromToken } from '@/auth/jwt';
+import { clearSession, loadSession, saveSession } from '@/auth/session-storage';
+import type { Session } from '@/auth/types';
 
 interface AuthState {
   status: AuthStatus;
