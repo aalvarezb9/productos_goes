@@ -8,9 +8,20 @@ describe('interfaces compartidas', () => {
     expect(Role.MANAGER).toBe('manager');
   });
 
-  it('ApiResponse envuelve el dato con el código HTTP', () => {
-    const response: ApiResponse<string[]> = { status: 200, data: ['a'] };
-    expect(response).toEqual({ status: 200, data: ['a'] });
+  it('ApiResponse admite un objeto JSON (getOne) o un arreglo de objetos (findAll)', () => {
+    const one: ApiResponse<{ id: number }> = { status: 200, data: { id: 1 } };
+    const many: ApiResponse<{ id: number }[]> = {
+      status: 200,
+      data: [{ id: 1 }, { id: 2 }],
+    };
+    expect(one.data).toEqual({ id: 1 });
+    expect(many.data).toHaveLength(2);
+  });
+
+  it('ApiResponse no admite un dato primitivo', () => {
+    // @ts-expect-error un string suelto no es un JSON ni un arreglo de JSON
+    const invalid: ApiResponse<string> = { status: 200, data: 'texto' };
+    expect(invalid).toBeDefined();
   });
 
   it('ApiErrorResponse lleva data nula y un mensaje', () => {
