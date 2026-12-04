@@ -7,8 +7,9 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Product } from '@/api/products';
+import { PERMISSIONS } from '@/auth/permissions';
 import { saveSession } from '@/auth/session-storage';
-import type { Role } from '@/auth/types';
+import type { Action, Role } from '@/auth/types';
 import { AuthProvider } from '@/components/AuthProvider';
 import { RequireAuth } from '@/components/RequireAuth';
 import { getNotifications } from '@/notifications/notification-store';
@@ -567,6 +568,228 @@ describe('ProductsTable', () => {
       ).toBeVisible();
     });
   });
+
+  describe('eliminar con confirmación (HU-02.8)', () => {
+    let products: Product[];
+
+    function renderList(
+      role: Role = 'admin',
+      onDelete?: (id: number) => Response,
+    ): void {
+      products = makeProducts();
+      fetchMock = mockRoutes([
+        { method: 'GET', pathname: '/products', respond: () => ok(products) },
+        ...products.map((product): MockRoute => ({
+          method: 'GET',
+          pathname: `/products/${product.id}/delete`,
+          respond: () => {
+            if (onDelete) {
+              return onDelete(product.id);
+            }
+            products = products.filter((p) => p.id !== product.id);
+            return ok(null);
+          },
+        })),
+      ]);
+      saveSession(makeSession(role, 'admin@prueba.local'));
+      render(
+        <AuthProvider>
+          <RequireAuth>
+            <ProductsTable />
+          </RequireAuth>
+        </AuthProvider>,
+      );
+    }
+
+    it('el admin ve un "Eliminar" por cada fila, que dice de qué producto es', async () => {
+      renderList('admin');
+
+      await screen.findByRole('table');
+      expect(screen.getAllByRole('button', { name: /^Eliminar/ })).toHaveLength(
+        3,
+      );
+      expect(
+        screen.getByRole('button', { name: 'Eliminar producto 795106933306' }),
+      ).toBeVisible();
+    });
+
+    it('el manager no tiene "Eliminar": no existe en la página', async () => {
+      renderList('manager');
+
+      await screen.findByRole('table');
+      expect(
+        screen.queryByRole('button', { name: /^Eliminar/ }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('"Eliminar" abre la confirmación con el UPC de esa fila', async () => {
+      renderList();
+      await screen.findByRole('table');
+
+      await userEvent.setup().click(
+        screen.getByRole('button', {
+          name: 'Eliminar producto 010433218194',
+        }),
+      );
+
+      expect(
+        await screen.findByText(
+          '¿Eliminar el producto 010433218194? Esta acción no se puede deshacer.',
+        ),
+      ).toBeVisible();
+    });
+
+    it('"Cancelar" cierra la confirmación sin enviar nada y el producto sigue en el listado (HU-02.8b)', async () => {
+      renderList();
+      await screen.findByRole('table');
+      const user = userEvent.setup();
+      await user.click(
+        screen.getByRole('button', { name: 'Eliminar producto 795106933306' }),
+      );
+      await screen.findByRole('dialog', { name: 'Eliminar producto' });
+
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+      expect(requestsTo(fetchMock, 'GET', '/products/1/delete')).toHaveLength(
+        0,
+      );
+      expect(bodyRows()).toHaveLength(3);
+    });
+
+    it('al confirmar: elimina, avisa con un toast, cierra y el producto desaparece del listado (HU-02.8c)', async () => {
+      renderList();
+      await screen.findByRole('table');
+      const user = userEvent.setup();
+      await user.click(
+        screen.getByRole('button', { name: 'Eliminar producto 795106933306' }),
+      );
+      await screen.findByRole('dialog', { name: 'Eliminar producto' });
+
+      await user.click(screen.getByRole('button', { name: 'Eliminar' }));
+
+      await waitFor(() => expect(bodyRows()).toHaveLength(2));
+      expect(screen.queryByText('795106933306')).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(getNotifications().map((n) => n.message)).toEqual([
+        'Producto eliminado',
+      ]);
+      expect(requestsTo(fetchMock, 'GET', '/products/1/delete')).toHaveLength(
+        1,
+      );
+    });
+
+    it('si el producto ya no existía, muestra el 404 y el listado se actualiza (HU-02.8d)', async () => {
+      renderList('admin', (id) => {
+        products = products.filter((p) => p.id !== id);
+        return failure(404, `El producto ${id} no existe`);
+      });
+      await screen.findByRole('table');
+      const user = userEvent.setup();
+      await user.click(
+        screen.getByRole('button', { name: 'Eliminar producto 795106933306' }),
+      );
+      await screen.findByRole('dialog', { name: 'Eliminar producto' });
+
+      await user.click(screen.getByRole('button', { name: 'Eliminar' }));
+
+      await waitFor(() => expect(bodyRows()).toHaveLength(2));
+      expect(getNotifications().map((n) => n.message)).toEqual([
+        'El producto 1 no existe',
+      ]);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('si el borrado falla, la confirmación sigue abierta y el listado no cambia', async () => {
+      renderList('admin', () => failure(500, 'fallo inesperado'));
+      await screen.findByRole('table');
+      const user = userEvent.setup();
+      await user.click(
+        screen.getByRole('button', { name: 'Eliminar producto 795106933306' }),
+      );
+      await screen.findByRole('dialog', { name: 'Eliminar producto' });
+
+      await user.click(screen.getByRole('button', { name: 'Eliminar' }));
+
+      await waitFor(() =>
+        expect(getNotifications().map((n) => n.message)).toEqual([
+          'fallo inesperado',
+        ]),
+      );
+      expect(screen.getByRole('dialog')).toBeVisible();
+      expect(bodyRows()).toHaveLength(3);
+    });
+  });
+
+  describe.each([...PERMISSIONS.keys()])(
+    'matriz de permisos con el rol %s (T2.6, HU-04.3)',
+    (role) => {
+      const CONTROLS: Array<{
+        action: Action;
+        name: string | RegExp;
+        label: string;
+      }> = [
+        { action: 'create', name: 'Nuevo producto', label: 'Nuevo producto' },
+        { action: 'edit', name: /^Editar producto/, label: 'Editar' },
+        { action: 'delete', name: /^Eliminar producto/, label: 'Eliminar' },
+      ];
+
+      it.each(CONTROLS)(
+        'el botón "$label" existe solo si el rol puede $action',
+        async ({ action, name }) => {
+          fetchMock = mockRoutes([
+            {
+              method: 'GET',
+              pathname: '/products',
+              respond: () => ok(makeProducts()),
+            },
+          ]);
+          saveSession(makeSession(role, 'admin@prueba.local'));
+          render(
+            <AuthProvider>
+              <RequireAuth>
+                <ProductsTable />
+              </RequireAuth>
+            </AuthProvider>,
+          );
+          await screen.findByRole('table');
+
+          const found = screen.queryAllByRole('button', { name });
+          if (PERMISSIONS.get(role)?.has(action)) {
+            expect(found.length).toBeGreaterThan(0);
+          } else {
+            expect(found).toHaveLength(0);
+          }
+        },
+      );
+
+      it('"Ver" y la columna "Acciones" están siempre, para cualquier rol', async () => {
+        fetchMock = mockRoutes([
+          {
+            method: 'GET',
+            pathname: '/products',
+            respond: () => ok(makeProducts()),
+          },
+        ]);
+        saveSession(makeSession(role, 'admin@prueba.local'));
+        render(
+          <AuthProvider>
+            <RequireAuth>
+              <ProductsTable />
+            </RequireAuth>
+          </AuthProvider>,
+        );
+        await screen.findByRole('table');
+
+        expect(screen.getAllByRole('link', { name: /^Ver/ })).toHaveLength(3);
+        expect(
+          screen.getByRole('columnheader', { name: 'Acciones' }),
+        ).toBeVisible();
+      });
+    },
+  );
 
   describe('rol manager (HU-04.1)', () => {
     it('ve el mismo listado con las mismas columnas', async () => {

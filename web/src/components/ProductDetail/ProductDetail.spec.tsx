@@ -1,12 +1,14 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Product } from '@/api/products';
+import { PERMISSIONS } from '@/auth/permissions';
 import { saveSession } from '@/auth/session-storage';
 import type { Role } from '@/auth/types';
 import { AuthProvider } from '@/components/AuthProvider';
 import { RequireAuth } from '@/components/RequireAuth';
 import { getNotifications } from '@/notifications/notification-store';
 import {
+  failure,
   jsonResponse,
   mockFetch,
   mockRoutes,
@@ -22,6 +24,7 @@ import {
   makeProduct,
   makeSubcategories,
 } from '@/testing/product-fixtures';
+import { routerMock } from '@/testing/mock-next-navigation';
 import { makeSession } from '@/testing/session-fixtures';
 import { ProductDetail } from './ProductDetail';
 
@@ -340,6 +343,170 @@ describe('ProductDetail', () => {
       expect(requestsTo(fetchMock, 'GET', '/products/1')).toHaveLength(1);
     });
   });
+
+  describe('eliminar con confirmación (HU-02.8)', () => {
+    let deleted: boolean;
+
+    function renderWithDelete(
+      role: Role = 'admin',
+      onDelete?: () => Response,
+    ): void {
+      deleted = false;
+      fetchMock = mockRoutes([
+        {
+          method: 'GET',
+          pathname: '/products/1',
+          respond: () => ok(makeProduct()),
+        },
+        {
+          method: 'GET',
+          pathname: '/products/1/delete',
+          respond: () => {
+            if (onDelete) {
+              return onDelete();
+            }
+            deleted = true;
+            return ok(null);
+          },
+        },
+      ]);
+      saveSession(makeSession(role, 'admin@prueba.local'));
+      render(
+        <AuthProvider>
+          <RequireAuth>
+            <ProductDetail id="1" />
+          </RequireAuth>
+        </AuthProvider>,
+      );
+    }
+
+    it('el admin ve el botón "Eliminar"', async () => {
+      renderWithDelete('admin');
+
+      expect(
+        await screen.findByRole('button', { name: 'Eliminar' }),
+      ).toBeVisible();
+    });
+
+    it('el manager no lo tiene: no existe en la página (HU-04.3b)', async () => {
+      renderWithDelete('manager');
+
+      await screen.findByText('UPC', { selector: 'dt' });
+      expect(
+        screen.queryByRole('button', { name: 'Eliminar' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('abre la confirmación con el UPC del producto', async () => {
+      renderWithDelete();
+
+      await userEvent
+        .setup()
+        .click(await screen.findByRole('button', { name: 'Eliminar' }));
+
+      expect(
+        await screen.findByText(
+          '¿Eliminar el producto 795106933306? Esta acción no se puede deshacer.',
+        ),
+      ).toBeVisible();
+    });
+
+    it('"Cancelar" cierra la confirmación sin eliminar y deja el detalle como estaba', async () => {
+      renderWithDelete();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: 'Eliminar' }));
+      await screen.findByRole('dialog', { name: 'Eliminar producto' });
+
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+      expect(deleted).toBe(false);
+      expect(valueOf('UPC')).toBe('795106933306');
+      expect(routerMock.replace).not.toHaveBeenCalled();
+    });
+
+    it('al confirmar: elimina, avisa con un toast y vuelve al listado, porque el producto ya no existe', async () => {
+      renderWithDelete();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: 'Eliminar' }));
+      await screen.findByRole('dialog', { name: 'Eliminar producto' });
+
+      await user.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: 'Eliminar',
+        }),
+      );
+
+      await waitFor(() =>
+        expect(routerMock.replace).toHaveBeenCalledWith('/products'),
+      );
+      expect(deleted).toBe(true);
+      expect(getNotifications().map((n) => n.message)).toEqual([
+        'Producto eliminado',
+      ]);
+      expect(routerMock.replace).toHaveBeenCalledTimes(1);
+    });
+
+    it('si el borrado falla, se queda en el detalle con la confirmación abierta', async () => {
+      renderWithDelete('admin', () => failure(500, 'fallo inesperado'));
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: 'Eliminar' }));
+      await screen.findByRole('dialog', { name: 'Eliminar producto' });
+
+      await user.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: 'Eliminar',
+        }),
+      );
+
+      await waitFor(() =>
+        expect(getNotifications().map((n) => n.message)).toEqual([
+          'fallo inesperado',
+        ]),
+      );
+      expect(routerMock.replace).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog')).toBeVisible();
+    });
+  });
+
+  describe.each([...PERMISSIONS.keys()])(
+    'matriz de permisos con el rol %s (T2.6, HU-04.3b)',
+    (role) => {
+      it.each([
+        { action: 'edit' as const, name: 'Editar' },
+        { action: 'delete' as const, name: 'Eliminar' },
+      ])(
+        'el botón "$name" existe solo si el rol puede $action',
+        async ({ action, name }) => {
+          fetchMock = mockRoutes([
+            {
+              method: 'GET',
+              pathname: '/products/1',
+              respond: () => ok(makeProduct()),
+            },
+          ]);
+          saveSession(makeSession(role, 'admin@prueba.local'));
+          render(
+            <AuthProvider>
+              <RequireAuth>
+                <ProductDetail id="1" />
+              </RequireAuth>
+            </AuthProvider>,
+          );
+          await screen.findByText('UPC', { selector: 'dt' });
+
+          const found = screen.queryAllByRole('button', { name });
+          if (PERMISSIONS.get(role)?.has(action)) {
+            expect(found).toHaveLength(1);
+          } else {
+            expect(found).toHaveLength(0);
+          }
+        },
+      );
+    },
+  );
 
   describe('rol manager (HU-04.2)', () => {
     it('ve toda la información, sin botones de editar ni de eliminar (HU-04.3b)', async () => {

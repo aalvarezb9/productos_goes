@@ -55,3 +55,12 @@ export function updateProduct(
     body: { ...input },
   });
 }
+
+/**
+ * `GET /products/:id/delete`. El enunciado define el borrado como un `GET`, así
+ * que no hay cuerpo y el token va en `Authorization` (lo hace el cliente HTTP).
+ * Es un borrado físico: el producto desaparece y su UPC queda libre.
+ */
+export function deleteProduct(id: number): Promise<unknown> {
+  return request<unknown>(`/products/${id}/delete`);
+}

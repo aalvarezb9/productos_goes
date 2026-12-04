@@ -2,11 +2,13 @@
 
 import { useCallback, useState, type JSX } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
 import Card from 'react-bootstrap/Card';
 import { getProduct, type Product } from '@/api/products';
 import { Can } from '@/components/Can';
+import { DeleteProductModal } from '@/components/DeleteProductModal';
 import { ProductFormModal } from '@/components/ProductFormModal';
 import { useRemoteData } from '@/hooks/useRemoteData';
 import { ROUTES } from '@/routes';
@@ -39,14 +41,18 @@ function fields(product: Product): Array<[label: string, value: string]> {
  * Detalle de un producto. Carga `GET /products/:id` y muestra toda su
  * información. Con un id que no existe, el mensaje de la API ya salió en un
  * toast: aquí solo se explica y se ofrece volver al listado, sin enseñar datos.
- * "Editar" (dentro de `<Can>`) abre la modal del formulario y, al guardar, el
- * detalle se vuelve a pedir. Quien lo use debe darle `key={id}` para que al
- * cambiar de producto vuelva a empezar desde "cargando".
+ * "Editar" y "Eliminar" van dentro de `<Can>`: el primero abre la modal del
+ * formulario y, al guardar, el detalle se vuelve a pedir; el segundo abre la
+ * confirmación y, al eliminar, se vuelve al listado porque el producto ya no
+ * existe. Quien lo use debe darle `key={id}` para que al cambiar de producto
+ * vuelva a empezar desde "cargando".
  */
 export function ProductDetail({ id }: { id: string }): JSX.Element {
+  const router = useRouter();
   const load = useCallback(() => getProduct(id), [id]);
   const { state, reload } = useRemoteData(load);
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   if (state.status === 'loading') {
     return <p className="text-muted">Cargando producto…</p>;
@@ -80,6 +86,11 @@ export function ProductDetail({ id }: { id: string }): JSX.Element {
         <Can action="edit">
           <Button onClick={() => setEditing(true)}>Editar</Button>
         </Can>
+        <Can action="delete">
+          <Button variant="outline-danger" onClick={() => setDeleting(true)}>
+            Eliminar
+          </Button>
+        </Can>
       </div>
 
       {editing && (
@@ -89,6 +100,17 @@ export function ProductDetail({ id }: { id: string }): JSX.Element {
           onSaved={() => {
             setEditing(false);
             reload();
+          }}
+        />
+      )}
+
+      {deleting && (
+        <DeleteProductModal
+          product={state.data}
+          onClose={() => setDeleting(false)}
+          onDeleted={() => {
+            setDeleting(false);
+            router.replace(ROUTES.products);
           }}
         />
       )}
