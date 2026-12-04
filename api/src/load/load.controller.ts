@@ -1,5 +1,6 @@
 import { Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Public } from '../auth/decorators/public.decorator';
 import {
   ApiEnvelope,
   ApiErrorEnvelope,
@@ -13,6 +14,7 @@ import { LoadSummary } from './interfaces/load-summary.interface';
 export class LoadController {
   constructor(private readonly initialLoad: InitialLoadService) {}
 
+  @Public()
   @Post()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

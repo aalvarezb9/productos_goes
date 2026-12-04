@@ -4,6 +4,7 @@ import { SkipEnvelope } from '../common/decorators/skip-envelope.decorator';
 import { ApiErrorEnvelope } from '../common/swagger/api-envelope.decorator';
 import { AuthService } from './auth.service';
 import { JwtSecret } from './decorators/jwt-secret.decorator';
+import { Public } from './decorators/public.decorator';
 import { LoginQueryDto } from './dto/login-query.dto';
 import { LoginResponseDto } from './dto/login-response.dto';
 
@@ -12,6 +13,7 @@ import { LoginResponseDto } from './dto/login-response.dto';
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  @Public()
   @Get('login')
   @SkipEnvelope()
   @ApiOperation({

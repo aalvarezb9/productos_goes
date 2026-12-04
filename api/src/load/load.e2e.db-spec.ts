@@ -6,6 +6,7 @@ import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import request from 'supertest';
 import { configureApp } from '../app.setup';
+import { AuthModule } from '../auth/auth.module';
 import { ApiResponse } from '../common/interfaces/api-response.interface';
 import { buildDataSourceOptions } from '../database/data-source.options';
 import { Product } from '../database/entities/product.entity';
@@ -36,6 +37,7 @@ describe('POST /load de punta a punta (PostgreSQL real)', () => {
           ...buildDataSourceOptions({ DATABASE_URL: db.url }),
           autoLoadEntities: true,
         }),
+        AuthModule,
         LoadModule,
       ],
     }).compile();
