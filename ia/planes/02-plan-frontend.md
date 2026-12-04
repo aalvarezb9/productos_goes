@@ -52,20 +52,21 @@ Aprendizaje del backend: `pnpm add` instala la última versión, que no siempre 
 ```
 web/
 ├── next.config.ts            # output: 'standalone'; carga el .env de la raíz con @next/env
-├── jest.config.ts, jest.setup.ts
-├── app/                      # App Router; todas las páginas son Client Components
-│   ├── layout.tsx            # estilos de Bootstrap, AuthProvider
-│   ├── page.tsx              # redirige a /products o /login
-│   ├── login/page.tsx
-│   └── products/
-│       ├── page.tsx          # tabla
-│       ├── new/page.tsx
-│       └── [id]/page.tsx     # detalle (y [id]/edit/page.tsx)
+├── eslint.config.mjs, .prettierrc, tsconfig.json, jest.config.ts, jest.setup.ts
 └── src/
-    ├── api/                  # client.ts (fetch único), errors.ts, products.ts, catalog.ts, auth.ts, types.ts
-    ├── auth/                 # session-storage.ts, jwt.ts, AuthProvider.tsx, RequireAuth.tsx
+    ├── app/                  # App Router; todas las páginas son Client Components
+    │   ├── layout.tsx        # estilos de Bootstrap, AuthProvider, GlobalSpinner y ToastHost
+    │   ├── page.tsx          # redirige a /products o /login
+    │   ├── login/page.tsx
+    │   └── products/
+    │       ├── page.tsx      # tabla
+    │       ├── new/page.tsx
+    │       └── [id]/page.tsx # detalle (y [id]/edit/page.tsx)
+    ├── api/                  # client.ts (fetch único), request-tracker.ts, errors.ts, products.ts, catalog.ts, auth.ts, types.ts
+    ├── notifications/        # notification-store.ts
+    ├── auth/                 # session-storage.ts, jwt.ts, permissions.ts, AuthProvider.tsx, RequireAuth.tsx, Can.tsx
     ├── hooks/                # useProducts, useCategories, useSubcategories
-    └── components/           # AppNavbar, ProductsTable, ProductForm, DeleteProductModal, ErrorAlert…
+    └── components/           # AppNavbar, GlobalSpinner, ToastHost, ProductsTable, ProductForm, DeleteProductModal…
 ```
 
 ## Convenciones transversales

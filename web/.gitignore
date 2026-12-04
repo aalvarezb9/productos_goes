@@ -1,0 +1,6 @@
+# Generados por Next.js
+next-env.d.ts
+*.tsbuildinfo
+
+# `next dev` lo escribe solo cada vez que arranca (instrucciones para agentes de IA); no es parte del proyecto
+AGENTS.md
