@@ -6,7 +6,7 @@ export interface Env {
 }
 
 const DEFAULT_API_PORT = 3000;
-const DEFAULT_CSV_PATH = './data/productos.csv';
+const DEFAULT_CSV_PATH = '../data/productos.csv';
 const MAX_PORT = 65535;
 
 function readRequired(raw: Record<string, unknown>, key: keyof Env): string {

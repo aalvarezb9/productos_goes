@@ -18,6 +18,7 @@ Prueba técnica "Catálogo de Productos UPC". Fuente de verdad: `PruebaTecnica_P
 
 - Backend: NestJS + TypeScript, PostgreSQL 16, ORM con migraciones (TypeORM o Prisma).
 - Frontend: Next.js (App Router) + TypeScript. Todo en Client Components (`'use client'`): el token vive en `localStorage`, por lo que no hay SSR/SSG de datos. Configurar `output: 'standalone'`.
+- Dependencias de Nest: todas las `@nestjs/*` en la línea 11 (CommonJS). `pnpm add` instala por defecto la última, que puede ser la 12, solo ESM y no compatible con Jest ni con Nest 11 (pasó con `@nestjs/config`, `@nestjs/swagger` y `@nestjs/cli`); fijar siempre la versión mayor, por ejemplo `pnpm add @nestjs/config@^4`, y comprobar con `pnpm test`. `typeorm` en la línea 0.3.
 - Gestor de paquetes: pnpm. Node 22 LTS (`.nvmrc` con `22` y `engines` en cada `package.json`).
 - Monorepo en `productos_goes/`:
   - `api/` backend NestJS, módulos: `auth`, `products`, `catalog` (categorías y subcategorías), `load`, `health`.
@@ -39,7 +40,7 @@ Prueba técnica "Catálogo de Productos UPC". Fuente de verdad: `PruebaTecnica_P
 
 ## Carga inicial (HU-01)
 
-- Comando documentado en el README (`pnpm load` o equivalente). Opcionalmente `POST /load` sin token que llama al mismo servicio.
+- Comando documentado en el README: `pnpm load` (desarrollo, desde `api/`) y `pnpm load:prod` (compilado, dentro de Docker); imprime el resumen y termina con código 1 si falla. `POST /load` sin token llama al mismo servicio. El CSV se lee de `CSV_PATH` (por defecto `../data/productos.csv`, relativo a `api/`; en Docker `/data/productos.csv`).
 - Idempotente por la clave única de cada tabla: `INSERT ... ON CONFLICT DO NOTHING`, dentro de una transacción. Correrla dos veces no duplica nada, y un registro existente (por ejemplo un producto editado desde la API) se ignora y nunca se pisa.
 - Crea los usuarios `admin@prueba.local` / `Admin123!` (rol admin) y `manager@prueba.local` / `Manager123!` (rol manager). La contraseña se guarda legible (no hash) porque el documento exige poder consultarla en la base de datos. Documentar el riesgo en "Supuestos y decisiones".
 - Devuelve un resumen: categorías, subcategorías, productos, filas rechazadas y usuarios.

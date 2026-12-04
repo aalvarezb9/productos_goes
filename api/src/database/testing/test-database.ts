@@ -6,6 +6,8 @@ import { buildDataSourceOptions } from '../data-source.options';
 config({ path: ['../.env', '.env'], quiet: true });
 
 export interface TestDatabase {
+  /** URL de conexión de la base temporal. */
+  url: string;
   dataSource: DataSource;
   drop(): Promise<void>;
 }
@@ -41,13 +43,15 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   const name = `productos_upc_test_${process.pid}_${Date.now()}`;
   await runAdminQuery(baseUrl, `CREATE DATABASE "${name}"`);
 
+  const url = withDatabase(baseUrl, name);
   const dataSource = new DataSource(
-    buildDataSourceOptions({ DATABASE_URL: withDatabase(baseUrl, name) }),
+    buildDataSourceOptions({ DATABASE_URL: url }),
   );
   await dataSource.initialize();
   await dataSource.runMigrations();
 
   return {
+    url,
     dataSource,
     drop: async (): Promise<void> => {
       await dataSource.destroy();

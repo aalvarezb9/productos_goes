@@ -10,7 +10,7 @@ describe('validateEnv', () => {
     expect(validateEnv(required)).toEqual({
       ...required,
       API_PORT: 3000,
-      CSV_PATH: './data/productos.csv',
+      CSV_PATH: '../data/productos.csv',
     });
   });
 
