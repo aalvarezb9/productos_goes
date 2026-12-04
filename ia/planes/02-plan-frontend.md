@@ -52,7 +52,7 @@ Aprendizaje del backend: `pnpm add` instala la última versión, que no siempre 
 ```
 web/
 ├── next.config.ts            # output: 'standalone'; carga el .env de la raíz con @next/env
-├── eslint.config.mjs, .prettierrc, tsconfig.json, jest.config.ts, jest.setup.ts
+├── eslint.config.mjs, .prettierrc, tsconfig.json, jest.config.mjs, jest.environment.mjs, jest.setup.ts
 └── src/
     ├── app/                  # App Router; todas las páginas son Client Components
     │   ├── layout.tsx        # estilos de Bootstrap, AuthProvider, GlobalSpinner y ToastHost
@@ -136,7 +136,7 @@ La regla se resuelve en un solo sitio, para que ninguna pantalla tenga que acord
 - Los permisos se prueban con una matriz (rol por acción) contra la interfaz real, no con una lista de casos sueltos.
 - El indicador de carga se prueba en tres niveles: el contador, el componente y, sobre todo, cada función de la API.
 - Jest con `next/jest` y el entorno `jsdom`, más Testing Library y `user-event`.
-- `fetch` simulado con un ayudante tipado (sin `any` y sin una dependencia nueva): cada prueba declara qué responde cada ruta y comprueba las cabeceras y el cuerpo enviados.
+- `fetch` simulado con un ayudante tipado (sin `any` y sin una dependencia nueva): cada prueba declara qué responde cada ruta y comprueba las cabeceras y el cuerpo enviados. jsdom no trae `fetch`: hasta que una prueba lo simule, falla con "fetch no está simulado en esta prueba" y nunca sale a la red. Las respuestas se construyen con `Response` reales, que el entorno de pruebas expone.
 - Un spec por módulo o componente: los casos de uso nuevos se añaden al spec existente, no a un archivo por acción (`CLAUDE.md`).
 
 ## Tareas
@@ -145,7 +145,7 @@ La regla se resuelve en un solo sitio, para que ninguna pantalla tenga que acord
 |---|---|---|---|
 | F0 | Especificaciones del Front en `specs/front/`, una por historia, con los criterios Dado / Cuando / Entonces de la tabla de alcance | Revisión manual | `docs(specs): agregar especificaciones del Front` |
 | F1 | Esqueleto de Next.js en `web/` con pnpm, TypeScript estricto, `output: 'standalone'`, puerto 3001, `engines`, ESLint con las reglas del backend (sin `any`, tipos de retorno) y react-bootstrap; las variables `NEXT_PUBLIC_*` entran en el `.env` de la raíz y `next.config.ts` lo carga | `pnpm build`, `pnpm lint` y `pnpm typecheck` pasan; la página raíz carga con los estilos de Bootstrap | `chore(web): crear esqueleto de Next.js con react-bootstrap` |
-| F2 | Jest, `jest-environment-jsdom` y Testing Library, con `jest-dom` 6 | Una prueba de humo sobre un componente; `pnpm test` en verde | `chore(web): configurar Jest y Testing Library` |
+| F2 | Jest con `next/jest`, un entorno de pruebas propio que expone `Response`, `Request` y `Headers` (jsdom no los trae), Testing Library y `jest-dom` 6; `fetch` protegido por defecto y `localStorage` limpio entre pruebas | Una prueba de humo sobre un componente; el entorno: una prueba que no simula `fetch` falla con un mensaje claro, una simulación no pasa a la siguiente prueba y `localStorage` llega vacío a cada una; `pnpm test`, `lint`, `typecheck` y `build` en verde | `chore(web): configurar Jest y Testing Library` |
 | F3 | Indicador de carga global: `request-tracker`, `useIsLoading` y `GlobalSpinner` montado en el `layout` | El contador sube y baja con peticiones simultáneas, baja ante un error y nunca es negativo; el spinner no se muestra con el contador en 0, aparece con `role="status"` y su texto accesible cuando hay peticiones en curso y desaparece al terminar la última | `feat(web): agregar indicador de carga global` |
 | F4 | Notificaciones: almacén, `useNotifications` y `ToastHost` montado en el `layout`, con los avisos de errores inesperados del navegador | Se añade y se cierra una notificación; el máximo de 4 visibles; un mensaje idéntico no se duplica; auto-cierre a los 4 s (confirmaciones) y 8 s (errores) con reloj simulado; variantes y `role="alert"`; el detalle técnico en el desplegable; `error` y `unhandledrejection` muestran el aviso genérico | `feat(web): agregar notificaciones con toasts` |
 | F5 | Cliente HTTP tipado y `ApiError`, conectado al indicador y a las notificaciones, con las reglas de ESLint que prohíben `fetch` fuera del cliente y `alert` | Cabeceras de lectura, escritura y login; `token` en el body; respuesta envuelta y directa; error con `message` y `detail`; 401; **el indicador está activo mientras la petición está pendiente y se apaga con éxito, con error de la API y con fallo de red; un 4xx, un 5xx y un fallo de red muestran un toast con el mensaje, y el detalle cuando existe**; un archivo de ejemplo con `fetch` o con `alert` falla el lint | `feat(web): agregar cliente HTTP tipado y manejo de errores` |
