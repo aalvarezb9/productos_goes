@@ -31,3 +31,5 @@ La IA se usó como asistente de análisis, diseño e implementación, siempre ba
 | 8 | `GET /products` devuelve `{ status, data: [...] }` y no un arreglo directo | Aceptado | La UI se encarga de tolerar la respuesta envuelta |
 | 9 | Esqueleto con el CLI de Nest instalado (v12) | Modificado por la IA: se usa `@nestjs/cli@11` | El CLI 12 genera Vitest y oxlint; el enunciado exige Jest (HU-E1) |
 | 10 | Línea 62 del CSV (`lac` / `lac-yog`): crearía una categoría y una subcategoría duplicadas | Aceptado: normalizar a mayúsculas, como el `trim` de la línea 54 | El objetivo de poblar los datos es normalizar para que `a` y `A` sean lo mismo |
+| 11 | Instalar `typeorm` con la última versión (1.1.4) | Modificado por la IA: se fija `typeorm@^0.3.31` | `@nestjs/typeorm` 11 admite ambas, pero la línea 0.3 es la estable y más documentada |
+| 12 | Probar con la base en el puerto 5433, sin tocar el servicio de Windows | Modificado: el autor liberó el 5432 | El `.env` y el compose del repo usan 5432, y así se prueba exactamente lo que verá el evaluador |
