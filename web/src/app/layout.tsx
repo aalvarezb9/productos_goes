@@ -1,6 +1,7 @@
 import 'bootstrap/dist/css/bootstrap.min.css';
 import type { Metadata } from 'next';
 import type { JSX, ReactNode } from 'react';
+import { AuthProvider } from '@/auth/AuthProvider';
 import { GlobalSpinner } from '@/components/GlobalSpinner';
 import { ToastHost } from '@/components/ToastHost';
 
@@ -17,7 +18,7 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body>
-        {children}
+        <AuthProvider>{children}</AuthProvider>
         <GlobalSpinner />
         <ToastHost />
       </body>

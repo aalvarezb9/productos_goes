@@ -4,6 +4,12 @@ import '@testing-library/jest-dom';
 import { resetClient } from '@/api/client';
 import { resetRequestTracker } from '@/api/request-tracker';
 import { resetNotifications } from '@/notifications/notification-store';
+import { resetRouterMock } from '@/testing/mock-next-navigation';
+
+// Fuera de Next no hay un router montado: las pruebas usan uno simulado.
+jest.mock('next/navigation', () =>
+  jest.requireActual('./src/testing/mock-next-navigation'),
+);
 
 // Las variables públicas que el Front lee en tiempo de ejecución.
 process.env.NEXT_PUBLIC_API_URL = 'http://api.test';
@@ -28,4 +34,5 @@ afterEach(() => {
   resetRequestTracker();
   resetNotifications();
   resetClient();
+  resetRouterMock();
 });
