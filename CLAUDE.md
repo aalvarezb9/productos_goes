@@ -49,6 +49,7 @@ Prueba técnica "Catálogo de Productos UPC". Fuente de verdad: `PruebaTecnica_P
   - Línea 116: descripción con coma sin comillas (10 columnas). La línea 67 también lleva coma en la descripción, pero está bien entrecomillada y es válida.
   - Campos obligatorios vacíos: línea 76 (descripción), 86 (`CategoryCode`) y 91 (`SubCategoryCode`).
   - Línea 106: `DateAdded` con formato `15/03/2026 10:00`.
+  - Línea 101: `DateAdded` `2026-02-30T10:00:00Z` (el 30 de febrero no existe; no hay corrección inequívoca, se rechaza).
   - Línea 62: `CategoryCode` `lac` y `SubCategoryCode` `lac-yog` en minúsculas (códigos que ya existen en mayúsculas).
   - Línea 81: `LAC-LEC` con categoría `BEB`, cuando todas las demás filas de `LAC-LEC` son `LAC`.
   - `Id` 50 repetido en las líneas 59 y 96 con productos distintos (el `Id` de origen no es clave).

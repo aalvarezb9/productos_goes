@@ -28,7 +28,7 @@ HU-E3 (selección dependiente Categoría → SubCategoría) es solo de Front y s
 
 | Criterio del PDF | Decisión | Motivo |
 |---|---|---|
-| HU-01.3: se cargan todas las filas "tal como vienen" | 112 filas van a `products` y 8 a `load_rejects` con su línea original y su motivo; 4 filas se normalizan | Lo que no pasa las validaciones se aparta y se reporta, sin adivinar |
+| HU-01.3: se cargan todas las filas "tal como vienen" | 111 filas van a `products` y 9 a `load_rejects` con su línea original y su motivo; 4 filas se normalizan | Lo que no pasa las validaciones se aparta y se reporta, sin adivinar |
 | Forma de las respuestas (no definida, salvo el login) | `{ status, data }` en todas las respuestas, excepto el login | Estructura estándar; el login conserva `{ accessToken }` como pide HU-03.1 |
 | HU-02.10: error inesperado con mensaje técnico completo | Un `Error` devuelve mensaje y detalle; cualquier otro valor lanzado devuelve "Error desconocido" | Evitar que la API caiga ante valores lanzados que no son errores |
 | HU-02.9: token en el body al eliminar | El borrado es un GET, que no lleva body: el token va en `Authorization: Bearer` | El PDF define el borrado como `GET /products/:id/delete` |

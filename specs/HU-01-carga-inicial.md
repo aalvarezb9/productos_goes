@@ -30,7 +30,7 @@ Como dueño del catálogo de productos, quiero que los productos estén organiza
 
 **HU-01.2** Dado un producto, cuando reviso su clasificación, entonces pertenece a una sola SubCategoría.
 
-**HU-01.3** Dado el archivo `data/productos.csv` (120 filas), cuando ejecuto la carga inicial, entonces se cargan **112 productos**, **5 categorías** y **17 subcategorías**, y las **8 filas** que no pasan las validaciones quedan en `load_rejects`, de modo que `112 + 8 = 120`. *Desviación: el PDF pide cargar todas las filas tal como vienen.*
+**HU-01.3** Dado el archivo `data/productos.csv` (120 filas), cuando ejecuto la carga inicial, entonces se cargan **111 productos**, **5 categorías** y **17 subcategorías**, y las **9 filas** que no pasan las validaciones quedan en `load_rejects`, de modo que `111 + 9 = 120`. *Desviación: el PDF pide cargar todas las filas tal como vienen.*
 
 **HU-01.3b** Dado el mismo archivo, cuando ejecuto la carga, entonces las filas con una corrección inequívoca se cargan normalizadas y el resumen indica cada cambio. Regla general: los códigos de categoría y subcategoría se comparan sin distinguir mayúsculas de minúsculas (`a` y `A` son el mismo código) y se guardan en mayúsculas.
 
@@ -54,10 +54,11 @@ Como dueño del catálogo de productos, quiero que los productos estén organiza
 | 81 | Subcategoría `LAC-LEC` bajo una categoría distinta de la de sus demás filas |
 | 86 | `CategoryCode` vacío |
 | 91 | `SubCategoryCode` vacío |
+| 101 | `DateAdded` `2026-02-30T10:00:00Z`: el 30 de febrero no existe y no hay una corrección inequívoca |
 
 **HU-01.4** Dado que la carga finalizó, cuando reviso el resultado, entonces obtengo un resumen con la cantidad de categorías, subcategorías y productos cargados, el detalle de las filas normalizadas (línea, campo, valor original y valor nuevo), el detalle de las rechazadas (línea y motivo) y los usuarios creados.
 
-**HU-01.5** Dado que la carga ya se ejecutó, cuando la ejecuto nuevamente, entonces la información no se duplica: la base mantiene 112 productos, 5 categorías, 17 subcategorías y 8 filas rechazadas, y el resumen indica 0 registros nuevos.
+**HU-01.5** Dado que la carga ya se ejecutó, cuando la ejecuto nuevamente, entonces la información no se duplica: la base mantiene 111 productos, 5 categorías, 17 subcategorías y 9 filas rechazadas, y el resumen indica 0 registros nuevos.
 
 **HU-01.6** Dado que la carga terminó, entonces existen `admin@prueba.local` (rol `admin`, contraseña `Admin123!`) y `manager@prueba.local` (rol `manager`, contraseña `Manager123!`), con la contraseña legible en la base de datos, listos para iniciar sesión.
 
@@ -72,7 +73,7 @@ Como dueño del catálogo de productos, quiero que los productos estén organiza
 
 ## Desviaciones
 
-- HU-01.3: 8 filas no entran en `products` y 4 se normalizan. Ver [README](README.md).
+- HU-01.3: 9 filas no entran en `products` y 4 se normalizan. Ver [README](README.md).
 
 ## Pruebas asociadas
 
