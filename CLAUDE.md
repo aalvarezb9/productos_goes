@@ -1,0 +1,144 @@
+# Aplicación fullstack de gestión de productos por roles.
+
+Prueba técnica "Catálogo de Productos UPC". Fuente de verdad: `PruebaTecnica_Productos_UPC.pdf` (un nivel arriba). Entrega: repo público antes de las 10:00 p. m. (hora de El Salvador); los commits posteriores no cuentan. Después hay una defensa técnica de 30–45 min con un cambio en vivo, así que todo el código debe poder explicarse.
+
+## Reglas generales
+
+- NestJS para el backend, el cual será una sola aplicación dividida por módulos.
+- NextJS para la UI, tipada usando typescript. Será SPA.
+- NodeJS 22 LTS.
+- Aplicación dockerizada orquestada por un docker-compose escalable que debe verificar health en los servicios proveídos.
+- Los Dockerfile deben ser multi-stage para crear ejecutables livianos. Se debe usar pnpm para reiniciar automáticamente la aplicación en caso de un error no controlado.
+- Usar Spec Driven Development para trabajar sobre una base de casos de uso, y así adaptar el código al test; no al revés.
+- El desarrollo se dará por terminado cuando se cumplan TODOS los criterios de aceptación, incluyendo los extras.
+- El formato de commits debe ser siguiendo "conventional commits", y se deben hacer por cada tarea hecha. Cada commit no debe llevar la firma de IA.
+- Priorizar algoritmos y estructuras de datos de complejidad O(1) en la medida de lo posible, tanto en BD, API y UI (ver sección "Rendimiento y complejidad").
+
+## Stack y estructura
+
+- Backend: NestJS + TypeScript, PostgreSQL 16, ORM con migraciones (TypeORM o Prisma).
+- Frontend: Next.js (App Router) + TypeScript. Todo en Client Components (`'use client'`): el token vive en `localStorage`, por lo que no hay SSR/SSG de datos. Configurar `output: 'standalone'`.
+- Gestor de paquetes: pnpm. Node 22 LTS (`.nvmrc` con `22` y `engines` en cada `package.json`).
+- Monorepo en `productos_goes/`:
+  - `api/` backend NestJS, módulos: `auth`, `products`, `catalog` (categorías y subcategorías), `load`, `health`.
+  - `web/` frontend Next.js.
+  - `data/productos.csv` datos de entrada (UTF-8, comas, encabezado).
+  - `ia/` documentación obligatoria del uso de IA (`README.md`, `prompts/`, `planes/`).
+  - `docker-compose.yml`, `.env` (se incluye en el repo a propósito), `README.md`.
+- Puertos: PostgreSQL 5432, API 3000, Front 3001, Adminer 8080 (opcional, profile `tools`).
+- Capas en la API: controller → service → repository; DTOs con `class-validator` y `ValidationPipe` global.
+
+## Modelo de datos
+
+- `categories(code PK, name)`, `subcategories(id, code, category_code FK, UNIQUE(category_code, code))`, `products(id, upc_code BIGINT UNIQUE, upc_description, subcategory FK, date_added, updated_date, added_by, modified_by)`, `users(id, username UNIQUE, password, role)`.
+- `UpcCode` son 12 dígitos y se guarda como numérico (`BIGINT`). Al mostrarlo, rellenar con ceros a la izquierda hasta 12.
+- Fechas en `timestamptz`; la API las recibe y devuelve como UTC ISO 8601 (`2026-01-15T14:30:00Z`).
+- El nombre del producto es `UpcDescription` (en la API: `upcDescription`).
+- Una Categoría tiene muchas SubCategorías; una SubCategoría tiene muchos Productos; un producto pertenece a una sola SubCategoría.
+- Tabla `load_rejects(row_number, raw_line, reason)` para las filas del CSV que no pueden ir a `products`.
+
+## Carga inicial (HU-01)
+
+- Comando documentado en el README (`pnpm load` o equivalente). Opcionalmente `POST /load` sin token que llama al mismo servicio.
+- Idempotente: `INSERT ... ON CONFLICT`, dentro de una transacción. Correrla dos veces no duplica nada.
+- Crea los usuarios `admin@prueba.local` / `Admin123!` (rol admin) y `manager@prueba.local` / `Manager123!` (rol manager). La contraseña se guarda legible (no hash) porque el documento exige poder consultarla en la base de datos. Documentar el riesgo en "Supuestos y decisiones".
+- Devuelve un resumen: categorías, subcategorías, productos, filas rechazadas y usuarios.
+- El CSV (120 filas) trae datos sucios y el documento exige no perder registros: no descartar nada en silencio. Lo que no cumpla las reglas se guarda en `load_rejects` y se reporta. Casos detectados:
+  - 2 `UpcCode` duplicados (líneas 3/17 y 10/11).
+  - 6 `UpcCode` mal formados (11 dígitos, `4.24E+11`, letra O en vez de cero, espacios) y 2 filas con coma sin comillas en la descripción (10 columnas).
+  - Campos obligatorios vacíos (descripción, `CategoryCode`, `SubCategoryCode`).
+  - Una fecha en formato `15/03/2026 10:00`.
+  - `Id` repetidos y `LAC-LEC` bajo dos categorías distintas.
+  - Un UPC con cero inicial.
+- Registrar la decisión tomada con estos casos en "Supuestos y decisiones" del README.
+
+## Autenticación y roles (HU-03, HU-04)
+
+- `GET /auth/login?username=@username&password=@password` devuelve `{ accessToken }`: JWT HS256 que incluye el rol y NO expira (sin `expiresIn`; no copiar `JWT_EXPIRES_IN` del `.env.example`).
+- El Front envía el `JWT_SECRET` en el header `X-Jwt-Secret` en TODAS las peticiones, incluido el login. La API firma y valida con el secreto recibido en el request. El secreto vive en el Front (`NEXT_PUBLIC_JWT_SECRET`).
+- Usar `@nestjs/passport` con `passport-jwt`: `secretOrKeyProvider` lee `X-Jwt-Secret` del request y `jwtFromRequest` propio toma el token de `Authorization: Bearer` (GET) o de `body.token` (POST, PUT/PATCH y borrado).
+- `RolesGuard` con decorador `@Roles()`. admin: consultar, crear, editar, eliminar. manager: solo GET.
+- Respuestas: 401 sin token o token inválido; 401 en login distinguiendo "usuario no existe" de "contraseña incorrecta"; 403 si un manager intenta crear, editar o eliminar; 404 id inexistente; 400 validación; 409 `UpcCode` duplicado.
+- Los permisos se aplican en la API, no solo en el Front. CORS abierto a cualquier origen.
+- Front: token en `localStorage`, pantalla de login, logout que descarta el token y vuelve a `/login`. Un guard de rutas en cliente redirige si no hay sesión. Evitar desajustes de hidratación leyendo `localStorage` dentro de `useEffect`.
+
+## Endpoints
+
+| Método | Ruta | Token | Rol |
+|---|---|---|---|
+| GET | `/auth/login?username=&password=` | No | — |
+| GET | `/products` | Sí | admin, manager |
+| GET | `/products/:id` | Sí | admin, manager |
+| POST | `/products` | Sí | admin |
+| PUT / PATCH | `/products/:id` | Sí | admin |
+| GET | `/products/:id/delete` | Sí | admin |
+| GET | `/categories` | Sí | admin, manager |
+| GET | `/categories/:categoryCode/subcategories` | Sí | admin, manager |
+| POST | `/load` | No | — |
+| GET | `/health` | No | — |
+
+El borrado es un GET porque se usa desde un enlace de la tabla.
+
+## Reglas de negocio y validación
+
+- `upcCode`, `categoryCode` y `subCategoryCode` son obligatorios al crear y al editar; se validan en el Front y en la API (400).
+- `upcCode` es único en todo el catálogo; el Front baja el listado completo y revisa el duplicado antes de enviar el formulario.
+- La SubCategoría debe pertenecer a la Categoría indicada.
+- Crear y editar envían también `DateAdded`, `AddedBy`, `UpdatedDate` y `ModifiedBy`, tal como el usuario los ve en pantalla.
+- Un error inesperado devuelve el mensaje técnico completo, incluido el detalle (filtro global de excepciones).
+- Front: tabla con UpcDescription, UpcCode, Categoría, SubCategoría, fecha de alta y de modificación; detalle; formulario crear/editar; borrado con confirmación; confirmación y listado actualizado tras guardar. El manager no ve crear, editar ni eliminar.
+
+## Extras (obligatorios en este proyecto, ver regla de terminado)
+
+- HU-E1: pruebas unitarias con Jest, comando documentado. Cubren campos obligatorios, UPC único, login y permisos por rol.
+- HU-E2: `GET /health` con estado de la API y de la conexión a la base de datos (`@nestjs/terminus`); usado como healthcheck en docker-compose.
+- HU-E3: selección dependiente Categoría → SubCategoría: al cambiar la Categoría se recargan las SubCategorías y se limpia la selección anterior.
+
+## Docker
+
+- `docker-compose.yml` parte del entregado (`db` postgres:16-alpine, `adminer` en profile `tools`) y añade `api` y `web`. Cada servicio con `healthcheck`; `depends_on` con `condition: service_healthy` (db → api → web). `restart: unless-stopped`.
+- Dentro de la red de Docker la API usa el host `db` en `DATABASE_URL`; el `.env` local usa `localhost`.
+- Las `NEXT_PUBLIC_*` son de build: pasarlas como `build args` al Dockerfile de `web/`. `NEXT_PUBLIC_API_URL` apunta a `http://localhost:3000` (lo llama el navegador).
+- El CSV se monta de solo lectura en `/data`. Las migraciones corren al arrancar la API; la carga es un paso explícito y documentado (`docker compose exec api ...`).
+- Cada app lleva `.dockerignore` (`node_modules`, `dist`, `.next`, `.env`).
+
+## Rendimiento y complejidad
+
+Criterio: cada acceso por clave debe ser O(1) (o O(log n) cuando solo un índice B-tree lo permita). Un recorrido O(n) se acepta únicamente cuando el requisito lo impone, como listar todos los productos (`GET /products` y su tabla), y entonces se hace una sola vez y sin trabajo adicional por elemento.
+
+- BD:
+  - Búsquedas por clave sobre PK o `UNIQUE` (`products.id`, `products.upc_code`, `users.username`, `categories.code`, `subcategories(category_code, code)`): nunca `LIKE` ni escaneos secuenciales. Indexar toda FK (`subcategory`, `category_code`).
+  - `upc_code` como `BIGINT` (comparación de enteros, índice más compacto que texto).
+  - Verificar con `EXPLAIN` que no hay `Seq Scan` en las consultas por clave.
+  - Carga: inserción por lotes (`INSERT ... ON CONFLICT` multi-fila, o `COPY`), nunca una consulta por fila; resolver categorías y subcategorías con `Map` en memoria, no con un `SELECT` por fila.
+- API:
+  - Un solo `JOIN` para el listado (producto + subcategoría + categoría); prohibido el N+1.
+  - Validar "la SubCategoría pertenece a la Categoría" con una consulta por la llave `UNIQUE(category_code, code)`, no filtrando listas en memoria.
+  - Unicidad de `upcCode` delegada al índice `UNIQUE` (capturar el error de violación y responder 409), en lugar de un `SELECT` previo más un `INSERT`.
+  - Guards y roles: tabla de permisos por rol en un `Map`/`Set`, consulta O(1) por request. Sin iteraciones sobre listas de usuarios o roles.
+- UI:
+  - Detección de `upcCode` duplicado (HU-02.5): construir una sola vez un `Set` con los UPC del listado completo y consultar con `set.has(...)`; no usar `Array.some/find` en cada pulsación.
+  - Mantener los productos indexados por `id` en un `Map` para detalle, edición y borrado; sin `find` sobre el arreglo.
+  - Subcategorías agrupadas por categoría en un `Map<categoryCode, SubCategory[]>`, calculado una vez (HU-E3).
+  - Evitar recálculos por render: `useMemo` para derivados y claves estables (`key={product.id}`) en las listas.
+- No sacrificar legibilidad por micro-optimizaciones: la prioridad es elegir la estructura correcta, no reescribir lo que ya es simple.
+
+## Spec Driven Development
+
+- Antes de implementar, escribir el caso de uso y su test a partir de los criterios de aceptación de HU-01 a HU-04 y HU-E1 a HU-E3. El código se adapta al test, no al revés.
+- Orden de trabajo: especificación → test que falla → implementación mínima → refactor → commit.
+- Mantener las especificaciones en `specs/` (un archivo por historia) con los criterios Dado / Cuando / Entonces.
+
+## Commits y documentación
+
+- Conventional Commits, un commit por tarea terminada, con mensaje claro. Nunca un único commit con todo el código. Ejemplos: `feat(auth): agregar login con JWT HS256`, `feat(products): crear endpoint POST /products con validación de campos obligatorios`, `fix(front): mostrar error cuando el UpcCode ya existe`.
+- `ia/` es obligatoria: `README.md` con herramientas y uso, `prompts/` con los prompts, `planes/` con planes o diseños; indicar qué se aceptó, modificó y descartó de lo generado por la IA, y por qué.
+- Decisiones que deben quedar escritas en "Supuestos y decisiones" del README:
+  - Sin paginación: los endpoints de listado (`GET /products`, `GET /categories`, subcategorías) devuelven la colección completa. El PDF pide listar "todos los productos" (sección 9 y HU-02.1) y que el Front obtenga "el listado completo" para detectar UPC duplicados (HU-02.5); paginar cambiaría la forma de la respuesta (arreglo vs `{ data, meta }`) y devolvería menos filas por defecto, lo que podría leerse como perder registros del CSV (HU-01.3). Con 120 filas el costo es despreciable. Si el catálogo creciera, se añadiría paginación opcional.
+- El README del proyecto incluye: pasos para levantar base de datos, API y Front; cómo ejecutar la carga; variables de entorno (con `.env` en el repo); credenciales de prueba y un ejemplo de login; sección breve "Supuestos y decisiones".
+
+## Definición de terminado
+
+- Se cumplen TODOS los criterios de aceptación de HU-01 a HU-04 y de los extras HU-E1 a HU-E3.
+- `docker compose up -d --build` levanta db, api y web en estado healthy sin configuración adicional.
+- Pruebas Jest en verde, README y `ia/` completos, historial de commits incremental, repo público.
