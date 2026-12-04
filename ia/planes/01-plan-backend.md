@@ -53,7 +53,7 @@ Regla: TODO modelo de datos está tipado (entidades, DTOs, respuestas, payload d
 | Campo `code` de negocio | `categories`, `subcategories` | `Coded { code: string }` |
 | Auditoría de origen (`dateAdded`, `updatedDate`, `addedBy`, `modifiedBy`) | `products` hoy; extensible a otras entidades | `Auditable` |
 
-- Cada tipo base tiene dos piezas: la **interfaz** (`common/interfaces/`) que define el contrato y una **clase abstracta** de TypeORM (`common/entities/`) que la implementa con sus columnas y decoradores, porque una interfaz no puede llevar decoradores. Cada entidad extiende la clase abstracta que necesite y así declara las columnas una sola vez. `categories` no extiende `Identifiable`: su llave primaria es `code`.
+- Cada tipo base tiene dos piezas: la **interfaz** (`common/interfaces/`) que define el contrato y un **mixin** de TypeORM (`common/entities/entity-mixins.ts`: `WithId`, `WithCode`, `WithAudit`) que declara sus columnas una sola vez. Se usan mixins y no clases abstractas porque TypeScript solo permite herencia simple y una entidad puede necesitar varios patrones (`Product` es `WithAudit(WithId(RootEntity))`). `categories` usa `WithCode(RootEntity, { primary: true })` y no `WithId`: su llave primaria es `code`.
 - Tipos compartidos fuera de las entidades: `ApiResponse<T>` (`{ status: number; data: T }`), `ApiErrorResponse`, `Role`, `JwtPayload` (`{ sub: number; role: Role }`), `LoadSummary`, `RejectedRow` y `ClassifiedRow` (unión discriminada: válida, normalizada o rechazada).
 - DTOs: `CreateProductDto`, `UpdateProductDto` (derivado con `PartialType`) y `ProductResponseDto`, con la forma de salida separada de la entidad.
 - Configuración tipada: variables de entorno validadas y expuestas como un tipo `Env`.
@@ -71,7 +71,7 @@ api/src/
 ├── config/                       # variables de entorno
 ├── common/
 │   ├── interfaces/               # Identifiable, Coded, Auditable, ApiResponse, JwtPayload
-│   ├── entities/                 # clases abstractas de TypeORM que implementan las interfaces
+│   ├── entities/                 # mixins de TypeORM (WithId, WithCode, WithAudit) que implementan las interfaces
 │   ├── filters/all-exceptions.filter.ts
 │   ├── interceptors/response.interceptor.ts
 │   ├── decorators/skip-envelope.decorator.ts
@@ -146,7 +146,7 @@ Cada tarea indica primero los tests (SDD) y luego la implementación. Toda tarea
 | Tarea | Tests / verificación | Commit propuesto |
 |---|---|---|
 | Conexión con `synchronize: false` y `data-source.ts`; scripts `migration:generate`, `migration:run`, `migration:revert` | Con una base vacía, la app no crea tablas por sí sola | `chore(db): configurar TypeORM con migraciones` |
-| Interfaces base (`Identifiable`, `Coded`, `Auditable`) y sus clases abstractas de TypeORM | Test de tipos: las entidades que extienden la base exponen las columnas esperadas | `feat(db): agregar interfaces y entidades base` |
+| Interfaces base (`Identifiable`, `Coded`, `Auditable`) y sus mixins de TypeORM | Test de tipos: las entidades que extienden la base exponen las columnas esperadas | `feat(db): agregar interfaces y entidades base` |
 | Entidades (extendiendo las bases), índices y migración inicial | `migration:run` sobre una base vacía crea el esquema; relaciones respetadas; `migration:revert` lo deshace | `feat(db): crear modelo de datos y migración inicial` |
 
 ### B3 · Carga inicial (HU-01)
