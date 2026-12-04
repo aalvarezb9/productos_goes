@@ -44,11 +44,13 @@ Prueba técnica "Catálogo de Productos UPC". Fuente de verdad: `PruebaTecnica_P
 - Crea los usuarios `admin@prueba.local` / `Admin123!` (rol admin) y `manager@prueba.local` / `Manager123!` (rol manager). La contraseña se guarda legible (no hash) porque el documento exige poder consultarla en la base de datos. Documentar el riesgo en "Supuestos y decisiones".
 - Devuelve un resumen: categorías, subcategorías, productos, filas rechazadas y usuarios.
 - El CSV (120 filas) trae datos sucios y el documento exige no perder registros: no descartar nada en silencio. Lo que no cumpla las reglas se guarda en `load_rejects` y se reporta. Casos detectados:
-  - 2 `UpcCode` duplicados (líneas 3/17 y 10/11).
-  - 6 `UpcCode` mal formados (11 dígitos, `4.24E+11`, letra O en vez de cero, espacios) y 2 filas con coma sin comillas en la descripción (10 columnas).
-  - Campos obligatorios vacíos (descripción, `CategoryCode`, `SubCategoryCode`).
-  - Una fecha en formato `15/03/2026 10:00`.
-  - `Id` repetidos y `LAC-LEC` bajo dos categorías distintas.
+  - Línea 3 y 17: fila idéntica (duplicado exacto, `Id` 2). Líneas 10 y 11: mismo `UpcCode` con distinto producto (`Id` 9 y 101).
+  - 4 `UpcCode` mal formados: línea 32 (11 dígitos), 39 (`4.24E+11`), 45 (letra O en vez de cero) y 54 (espacios alrededor).
+  - Línea 116: descripción con coma sin comillas (10 columnas). La línea 67 también lleva coma en la descripción, pero está bien entrecomillada y es válida.
+  - Campos obligatorios vacíos: línea 76 (descripción), 86 (`CategoryCode`) y 91 (`SubCategoryCode`).
+  - Línea 106: `DateAdded` con formato `15/03/2026 10:00`.
+  - Línea 81: `LAC-LEC` con categoría `BEB`, cuando todas las demás filas de `LAC-LEC` son `LAC`.
+  - `Id` 50 repetido en las líneas 59 y 96 con productos distintos (el `Id` de origen no es clave).
   - Un UPC con cero inicial.
 - Registrar la decisión tomada con estos casos en "Supuestos y decisiones" del README.
 

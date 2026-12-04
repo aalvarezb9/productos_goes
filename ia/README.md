@@ -21,4 +21,10 @@ La IA se usó como asistente de análisis, diseño e implementación, siempre ba
 
 | # | Propuesta de la IA | Resultado | Motivo |
 |---|---|---|---|
-| | | | |
+| 1 | Un único plan de implementación para todo el proyecto | Modificado: se divide en partes, empezando por el backend | Planificar y revisar por partes es más manejable |
+| 2 | TypeORM como ORM | Aceptado | Integración directa con Nest y migraciones sin paso de generación en Docker |
+| 3 | Filas sucias del CSV: normalizar lo inequívoco y mandar el resto a `load_rejects` con motivo | Aceptado | La carga debe comunicar qué se hizo y capturar los errores para quien ejecuta el proceso |
+| 4 | Reinicio automático con `restart: unless-stopped` en Docker | Aceptado | pnpm no reinicia procesos; Docker levanta el proceso si termina por un error no controlado |
+| 5 | Plan de backend sin guard de roles detallado, sin Swagger, sin envoltura de respuesta y con las migraciones ejecutadas al arrancar | Modificado: guard y decorador de roles especificados, Swagger en cada endpoint, respuesta `{ status, data }`, filtro de errores con rama final "Error desconocido", lógica en servicios y `synchronize: false` con migraciones siempre | Observaciones del autor sobre arquitectura y seguridad del esquema |
+| 6 | Entidades sin tipos compartidos | Modificado: todo modelo de datos tipado, con interfaces base (`Identifiable`, `Coded`, `Auditable`) y clases abstractas de TypeORM que las implementan | Evitar duplicar columnas y `any`; los patrones comunes se declaran una sola vez |
+| 7 | Envolver todas las respuestas en `{ status, data }`, incluido el login | Modificado: `GET /auth/login` queda fuera de la envoltura y devuelve `{ accessToken }` | Es el estándar de la industria para autenticación y coincide con HU-03 |
