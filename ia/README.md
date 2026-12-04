@@ -29,3 +29,4 @@ La IA se usó como asistente de análisis, diseño e implementación, siempre ba
 | 6 | Entidades sin tipos compartidos | Modificado: todo modelo de datos tipado, con interfaces base (`Identifiable`, `Coded`, `Auditable`) y clases abstractas de TypeORM que las implementan | Evitar duplicar columnas y `any`; los patrones comunes se declaran una sola vez |
 | 7 | Envolver todas las respuestas en `{ status, data }`, incluido el login | Modificado: `GET /auth/login` queda fuera de la envoltura y devuelve `{ accessToken }` | Es el estándar de la industria para autenticación y coincide con HU-03 |
 | 8 | `GET /products` devuelve `{ status, data: [...] }` y no un arreglo directo | Aceptado | La UI se encarga de tolerar la respuesta envuelta |
+| 9 | Esqueleto con el CLI de Nest instalado (v12) | Modificado por la IA: se usa `@nestjs/cli@11` | El CLI 12 genera Vitest y oxlint; el enunciado exige Jest (HU-E1) |
