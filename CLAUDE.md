@@ -101,8 +101,22 @@ El borrado es un GET porque se usa desde un enlace de la tabla.
 - `docker-compose.yml` parte del entregado (`db` postgres:16-alpine, `adminer` en profile `tools`) y añade `api` y `web`. Cada servicio con `healthcheck`; `depends_on` con `condition: service_healthy` (db → api → web). `restart: unless-stopped`.
 - Dentro de la red de Docker la API usa el host `db` en `DATABASE_URL`; el `.env` local usa `localhost`.
 - Las `NEXT_PUBLIC_*` son de build: pasarlas como `build args` al Dockerfile de `web/`. `NEXT_PUBLIC_API_URL` apunta a `http://localhost:3000` (lo llama el navegador).
-- El CSV se monta de solo lectura en `/data`. Las migraciones corren al arrancar la API; la carga es un paso explícito y documentado (`docker compose exec api ...`).
+- El CSV se monta de solo lectura en `/data`. `migration:run` se ejecuta antes de arrancar la API (nunca `synchronize`); la carga es un paso explícito y documentado (`docker compose exec api ...`).
 - Cada app lleva `.dockerignore` (`node_modules`, `dist`, `.next`, `.env`).
+
+## Arquitectura del backend
+
+- Responsabilidad por capa:
+  - Controlador: define rutas y verbos, valida DTOs (`ValidationPipe`), declara roles (`@Roles()`), documenta con Swagger y delega al servicio. Sin lógica de negocio ni acceso a datos.
+  - Servicio: toda la lógica de negocio (unicidad, pertenencia subcategoría-categoría, 404, 409, orquestación de la carga). No conoce HTTP.
+  - Repositorio: consultas a la base de datos (el `JOIN` del listado, búsquedas por clave). Sin reglas de negocio.
+- Roles: enum `Role`, decorador `@Roles(...roles)` y `RolesGuard` global (con `Reflector`) que se ejecuta después de `JwtAuthGuard`. Las rutas sin `@Roles()` solo exigen estar autenticado. `@Public()` marca las rutas sin token (login, `/load`, `/health`).
+- Respuesta estándar: un `ResponseInterceptor` global envuelve toda respuesta exitosa en `{ status, data }` (`status` = código HTTP). Los errores usan `{ status, data: null, message, detail? }`. Excepción: `GET /auth/login` se marca con `@SkipEnvelope()` y devuelve `{ accessToken }` directo, como pide HU-03.
+- Filtro global de excepciones (`AllExceptionsFilter`, `@Catch()` sin argumentos) con tres ramas: `HttpException` (respeta su código y mensaje), `Error` (500 con mensaje técnico completo y detalle, HU-02.10) y un `else` final para cualquier otro valor lanzado (500 con "Error desconocido"). Se registran `unhandledRejection` y `uncaughtException` en `main.ts`. Ninguna excepción debe tumbar la API.
+- Swagger (`@nestjs/swagger`) en `/api/docs`: cada endpoint lleva `@ApiTags`, `@ApiOperation` y `@ApiResponse` por cada código posible; los protegidos añaden `@ApiBearerAuth` y la cabecera `X-Jwt-Secret`; cada DTO documenta sus campos con `@ApiProperty`. Un endpoint no está terminado hasta que está documentado.
+- Base de datos: `synchronize: false` siempre, en cualquier entorno. El esquema solo cambia con migraciones (`migration:generate`, `migration:run`, `migration:revert`), y `migration:run` se ejecuta siempre antes de arrancar la API.
+- Tipado: TODO modelo de datos está tipado (entidades, DTOs, respuestas, payload del JWT, configuración, resumen de la carga). Sin `any`: `strict: true` y regla ESLint `@typescript-eslint/no-explicit-any` en error, con tipos de retorno explícitos.
+- Tipos base: los patrones comunes de las entidades se declaran una sola vez y se extienden donde haga falta: `Identifiable { id }` (`subcategories`, `products`, `users`, `load_rejects`), `Coded { code }` (`categories`, `subcategories`) y `Auditable` (`dateAdded`, `updatedDate`, `addedBy`, `modifiedBy`; hoy solo `products`). Cada uno es una interfaz en `common/interfaces/` más una clase abstracta de TypeORM en `common/entities/` que la implementa (una interfaz no puede llevar decoradores). `categories` no extiende `Identifiable` porque su llave primaria es `code`.
 
 ## Rendimiento y complejidad
 
