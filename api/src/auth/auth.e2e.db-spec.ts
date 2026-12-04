@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { Server } from 'http';
 import { join } from 'path';
-import { INestApplication } from '@nestjs/common';
+import { Controller, Get, INestApplication, Post } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtPayload as StandardClaims, verify } from 'jsonwebtoken';
@@ -15,12 +15,30 @@ import {
 } from '../database/testing/test-database';
 import { LoadService } from '../load/load.service';
 import { AuthModule } from './auth.module';
+import { Roles } from './decorators/roles.decorator';
+import { Role } from './enums/role.enum';
 
 const SECRET = 'secreto-del-front';
 const csv = readFileSync(
   join(__dirname, '..', '..', '..', 'data', 'productos.csv'),
   'utf8',
 );
+
+/** Rutas de prueba protegidas por los guards globales que registra AuthModule. */
+@Controller('probe')
+class ProbeController {
+  @Roles(Role.ADMIN, Role.MANAGER)
+  @Get()
+  read(): { ok: boolean } {
+    return { ok: true };
+  }
+
+  @Roles(Role.ADMIN)
+  @Post()
+  write(): { ok: boolean } {
+    return { ok: true };
+  }
+}
 
 describe('GET /auth/login con los usuarios de la carga (PostgreSQL real)', () => {
   let db: TestDatabase;
@@ -32,6 +50,7 @@ describe('GET /auth/login con los usuarios de la carga (PostgreSQL real)', () =>
     await new LoadService(db.dataSource).load(csv);
 
     const moduleRef = await Test.createTestingModule({
+      controllers: [ProbeController],
       imports: [
         TypeOrmModule.forRoot({
           ...buildDataSourceOptions({ DATABASE_URL: db.url }),
@@ -99,5 +118,55 @@ describe('GET /auth/login con los usuarios de la carga (PostgreSQL real)', () =>
     expect((res.body as ApiErrorResponse).message).toBe(
       'Contraseña incorrecta',
     );
+  });
+
+  describe('guards globales de AuthModule con usuarios reales', () => {
+    async function tokenOf(
+      username: string,
+      password: string,
+    ): Promise<string> {
+      const res = await login(username, password).expect(200);
+      return (res.body as { accessToken: string }).accessToken;
+    }
+
+    it('el manager puede leer pero no escribir', async () => {
+      const token = await tokenOf('manager@prueba.local', 'Manager123!');
+      await request(server)
+        .get('/probe')
+        .set('X-Jwt-Secret', SECRET)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      await request(server)
+        .post('/probe')
+        .set('X-Jwt-Secret', SECRET)
+        .send({ token })
+        .expect(403);
+    });
+
+    it('el admin puede leer y escribir', async () => {
+      const token = await tokenOf('admin@prueba.local', 'Admin123!');
+      await request(server)
+        .get('/probe')
+        .set('X-Jwt-Secret', SECRET)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      await request(server)
+        .post('/probe')
+        .set('X-Jwt-Secret', SECRET)
+        .send({ token })
+        .expect(201);
+    });
+
+    it('sin token se rechaza con 401 antes de mirar el rol', async () => {
+      await request(server)
+        .post('/probe')
+        .set('X-Jwt-Secret', SECRET)
+        .send({})
+        .expect(401);
+    });
+
+    it('el login sigue siendo público con los guards activos', async () => {
+      await login('admin@prueba.local', 'Admin123!').expect(200);
+    });
   });
 });
