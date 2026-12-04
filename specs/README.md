@@ -6,7 +6,7 @@ Base del desarrollo guiado por especificaciones (SDD): cada criterio se conviert
 
 - Formato: **Dado / Cuando / Entonces**. Cada criterio lleva un identificador `HU-xx.n` que coincide con el numeral del PDF cuando existe, y `HU-xx.nb`, `HU-xx.nc`… para los que añade el diseño.
 - Ámbito: estas especificaciones cubren el **backend**. Los criterios que solo aplican al Front se listan al final de cada historia y se especifican con la parte del Front.
-- Respuestas exitosas: `{ status, data }`, donde `data` es un objeto (getOne), un arreglo de objetos (findAll / query) o `null`. Excepción: `GET /auth/login`.
+- Respuestas exitosas: `{ status, data }`, donde `data` es un objeto (getOne), un arreglo de objetos (findAll / query) o `null`. La envoltura es para los endpoints que se consumen; quedan fuera `GET /auth/login` (devuelve `{ accessToken }`) y `GET /health` (formato nativo de Terminus).
 - Respuestas de error: `{ status, data: null, message, detail? }`.
 - Todas las peticiones llevan el header `X-Jwt-Secret`.
 - Fechas en UTC ISO 8601 (`2026-01-15T14:30:00Z`). `upcCode` se expone como texto de 12 dígitos, con ceros a la izquierda.
@@ -29,7 +29,7 @@ HU-E3 (selección dependiente Categoría → SubCategoría) es solo de Front y s
 | Criterio del PDF | Decisión | Motivo |
 |---|---|---|
 | HU-01.3: se cargan todas las filas "tal como vienen" | 111 filas van a `products` y 9 a `load_rejects` con su línea original y su motivo; 4 filas se normalizan | Lo que no pasa las validaciones se aparta y se reporta, sin adivinar |
-| Forma de las respuestas (no definida, salvo el login) | `{ status, data }` en todas las respuestas, excepto el login | Estructura estándar; el login conserva `{ accessToken }` como pide HU-03.1 |
+| Forma de las respuestas (no definida, salvo el login) | `{ status, data }` en los endpoints que se consumen, excepto el login y `/health` | Estructura estándar; el login conserva `{ accessToken }` como pide HU-03.1 |
 | HU-02.10: error inesperado con mensaje técnico completo | Un `Error` devuelve mensaje y detalle; cualquier otro valor lanzado devuelve "Error desconocido" | Evitar que la API caiga ante valores lanzados que no son errores |
 | HU-02.9: token en el body al eliminar | El borrado es un GET, que no lleva body: el token va en `Authorization: Bearer` | El PDF define el borrado como `GET /products/:id/delete` |
 

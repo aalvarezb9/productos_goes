@@ -15,9 +15,9 @@ Como operador del sistema, quiero un endpoint que indique el estado de la API y 
 
 ## Criterios de aceptación
 
-**HU-E2.1** Dada la API y la base de datos en marcha, cuando hago `GET /health`, entonces recibo `{ status: 200, data }` donde `data` indica el estado de la API y de la conexión a la base de datos como activos.
+**HU-E2.1** Dada la API y la base de datos en marcha, cuando hago `GET /health`, entonces recibo 200 con el formato nativo de Terminus (`status: "ok"`, y `info` y `details` con `api` y `database` en `up`). Es un endpoint que no se consume, así que no usa la envoltura `{ status, data }`.
 
-**HU-E2.2** Dada una base de datos inaccesible, cuando hago `GET /health`, entonces recibo 503 con la envoltura de error y un mensaje que indica qué componente falló.
+**HU-E2.2** Dada una base de datos inaccesible, cuando hago `GET /health`, entonces recibo 503 con el cuerpo nativo de Terminus (`status: "error"`, y `error.database` con `status: "down"` y el motivo), que indica qué componente falló. La API sigue figurando como `up` en `info`. No pasa por la envoltura de error.
 
 **HU-E2.3** El endpoint no requiere token ni el header `X-Jwt-Secret`, para que cualquier herramienta de monitoreo pueda consultarlo.
 
@@ -31,6 +31,7 @@ Como operador del sistema, quiero un endpoint que indique el estado de la API y 
 
 ## Pruebas asociadas
 
-- Base de datos activa: 200.
-- Base de datos caída (simulada): 503 con mensaje.
+- Base de datos activa: 200 con `api` y `database` en `up`, sin envoltura.
+- Base de datos caída (simulada): 503 con el cuerpo de Terminus, que no lo sustituye el filtro global.
+- Base de datos eliminada con la aplicación en marcha (PostgreSQL real): 503 con `error.database` en `down`.
 - Sin header ni token: responde igualmente.
