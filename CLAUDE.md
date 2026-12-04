@@ -40,7 +40,7 @@ Prueba técnica "Catálogo de Productos UPC". Fuente de verdad: `PruebaTecnica_P
 ## Carga inicial (HU-01)
 
 - Comando documentado en el README (`pnpm load` o equivalente). Opcionalmente `POST /load` sin token que llama al mismo servicio.
-- Idempotente: `INSERT ... ON CONFLICT`, dentro de una transacción. Correrla dos veces no duplica nada.
+- Idempotente por la clave única de cada tabla: `INSERT ... ON CONFLICT DO NOTHING`, dentro de una transacción. Correrla dos veces no duplica nada, y un registro existente (por ejemplo un producto editado desde la API) se ignora y nunca se pisa.
 - Crea los usuarios `admin@prueba.local` / `Admin123!` (rol admin) y `manager@prueba.local` / `Manager123!` (rol manager). La contraseña se guarda legible (no hash) porque el documento exige poder consultarla en la base de datos. Documentar el riesgo en "Supuestos y decisiones".
 - Devuelve un resumen: categorías, subcategorías, productos, filas rechazadas y usuarios.
 - El CSV (120 filas) trae datos sucios y el documento exige no perder registros: no descartar nada en silencio. Lo que no cumpla las reglas se guarda en `load_rejects` y se reporta. Casos detectados:

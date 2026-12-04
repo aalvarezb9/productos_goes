@@ -60,6 +60,8 @@ Como dueño del catálogo de productos, quiero que los productos estén organiza
 
 **HU-01.5** Dado que la carga ya se ejecutó, cuando la ejecuto nuevamente, entonces la información no se duplica: la base mantiene 111 productos, 5 categorías, 17 subcategorías y 9 filas rechazadas, y el resumen indica 0 registros nuevos.
 
+**HU-01.5b** Dado un producto que ya existe y fue editado desde la API, cuando ejecuto la carga de nuevo, entonces el producto se ignora y conserva sus cambios. Lo mismo ocurre con un usuario cuya contraseña se cambió. La idempotencia es por la clave única de cada tabla (`upc_code`, `username`, `code`, `(category_code, code)`, `row_number`): un conflicto se ignora (`ON CONFLICT DO NOTHING`) y nunca se pisa.
+
 **HU-01.6** Dado que la carga terminó, entonces existen `admin@prueba.local` (rol `admin`, contraseña `Admin123!`) y `manager@prueba.local` (rol `manager`, contraseña `Manager123!`), con la contraseña legible en la base de datos, listos para iniciar sesión.
 
 **HU-01.7** Dado un fallo a mitad de la carga, cuando termina con error, entonces la transacción se revierte y no queda ningún dato parcial.
